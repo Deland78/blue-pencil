@@ -1,0 +1,6 @@
+I need to be able to change the story title in the concept, outline or manuscript.
+In log search replace Project ID field with Title and allow search by partial story title, e.g search for title: "Grad" would return logs for titles in the library that contain the string, e.g., "Sample Story", "The Grad Student"
+In the Outline, I created a scene with a descriptiong and clicked its "save" button. The scene title and description then displayed in a narrow column, not in the new indented outline format that was shown in the design artifact you created. Oddly, when I click delete the scene title and description are redisplayed in a more horizontal look.  Adding a Beat I get the same old narrow column and when I delete that, it displays indented below the Scene title and description. If I then click Keep on both they both go back to the narrow columns display.
+In the Outline, the drag control shown in design artifact has been replaced by arrows that move the row (scene or beat) up or down one row.  I like the drag option better.
+In the Outline, I don't like the Save and Cancel buttons on each row.  the row should be saved when the user moves to another row.
+re the Outline,  Do more research e.g. in github for free code that implements a strong editor that could replace the current

@@ -1,0 +1,18 @@
+# Ruff lint config — Ghost Writer backend.
+#
+# Establishes a green baseline for the PR-checks CI (the backend had never run
+# ruff before, so `ruff check .` reported 146 findings on first run). We KEEP the
+# rules that catch real defects — F401 unused-import, F811 redefinition, and
+# F821 undefined-name (which on first run surfaced a live NameError: the `plot`
+# parameter had been dropped from content_service.save_concept_content while its
+# callers still passed `plot=...`). We silence pure-style rules that don't
+# indicate bugs and are pervasive in this codebase's tests/scripts:
+#   E402 — imports after sys.path / env setup in test & script modules
+#   E741 — single-letter loop/lambda variable names
+#   E702 — occasional compound statements on one line
+#   F841 — unused locals, dominated by test-mock bindings and deliberate
+#          side-effect calls (e.g. `project = get_project_or_404(...)` kept for
+#          its 404-raising side effect)
+
+[lint]
+ignore = ["E402", "E741", "E702", "F841"]

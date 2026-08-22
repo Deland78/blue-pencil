@@ -1,0 +1,479 @@
+<title>GW 3.6 — Outline editor redesign</title>
+<style>
+  :root {
+    --paper: #f6f2e9;
+    --field: #fffdf8;
+    --ink: #211d16;
+    --dim: #6f6754;
+    --faint: #9a9078;
+    --line: #d8d0bf;
+    --line-soft: #e7dfcd;
+    --blue: #3a66c4;
+    --blue-soft: #e8edf9;
+    --amber: #e69f00;   /* Okabe-Ito orange — drafted */
+    --green: #009e73;   /* Okabe-Ito bluish green — done (colorblind-safe) */
+    --scene-rule: #cabfa4;
+    --serif: "Iowan Old Style", "Palatino Linotype", Georgia, "Times New Roman", serif;
+    --sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --paper: #1a1712; --field: #211d17; --ink: #ece4d3; --dim: #a89c82;
+      --faint: #7c7259; --line: #37301f; --line-soft: #2b2519; --blue: #8fabec;
+      --blue-soft: #232838; --amber: #f0b64a; --green: #35c795; --scene-rule: #4a4029;
+    }
+  }
+  :root[data-theme="dark"] {
+    --paper: #1a1712; --field: #211d17; --ink: #ece4d3; --dim: #a89c82;
+    --faint: #7c7259; --line: #37301f; --line-soft: #2b2519; --blue: #8fabec;
+    --blue-soft: #232838; --amber: #f0b64a; --green: #35c795; --scene-rule: #4a4029;
+  }
+  :root[data-theme="light"] {
+    --paper: #f6f2e9; --field: #fffdf8; --ink: #211d16; --dim: #6f6754;
+    --faint: #9a9078; --line: #d8d0bf; --line-soft: #e7dfcd; --blue: #3a66c4;
+    --blue-soft: #e8edf9; --amber: #e69f00; --green: #009e73; --scene-rule: #cabfa4;
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: radial-gradient(120% 60% at 50% -10%, color-mix(in srgb, var(--blue) 5%, var(--paper)), var(--paper) 60%);
+    color: var(--ink);
+    font-family: var(--sans);
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+    padding: 40px 20px 100px;
+  }
+  .frame { max-width: 720px; margin: 0 auto; }
+
+  .caption {
+    font-size: 12.5px; letter-spacing: 0.02em; color: var(--dim);
+    margin: 0 auto 22px; max-width: 620px; text-align: center;
+  }
+  .caption b { color: var(--ink); font-weight: 600; }
+  .caption .k { font-family: var(--serif); font-style: italic; }
+
+  .galley {
+    max-width: 620px; margin: 0 auto;
+    background: var(--field);
+    border: 1px solid var(--line); border-radius: 4px;
+    box-shadow: 0 1px 0 var(--line-soft), 0 18px 40px -28px rgba(30,22,8,0.4);
+    overflow: hidden;
+  }
+
+  .tabstrip {
+    display: flex; gap: 2px; padding: 0 14px;
+    border-bottom: 1px solid var(--line);
+    background: color-mix(in srgb, var(--ink) 3%, var(--field));
+    overflow-x: auto;
+  }
+  .tab { font-size: 12.5px; color: var(--dim); padding: 11px 12px 9px;
+    border-bottom: 2px solid transparent; cursor: default; letter-spacing: 0.01em; white-space: nowrap; }
+  .tab.active { color: var(--ink); border-bottom-color: var(--blue); font-weight: 600; }
+
+  .toolbar {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 12px; padding: 14px 22px 10px;
+  }
+  .toolbar h2 { margin: 0; font-family: var(--serif); font-size: 19px; font-weight: 600; letter-spacing: 0.01em; }
+  .toolbar .meta { font-size: 12px; color: var(--faint); }
+  .tb-actions { display: flex; gap: 6px; }
+  .btn {
+    font: inherit; font-size: 12px; color: var(--ink);
+    background: var(--field); border: 1px solid var(--line); border-radius: 4px;
+    padding: 5px 10px; cursor: pointer; transition: background .12s, border-color .12s;
+  }
+  .btn:hover { background: var(--blue-soft); border-color: var(--blue); }
+  .btn:focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
+
+  .sheet { padding: 4px 18px 26px; }
+
+  .unit { position: relative; }
+  .unit:first-child .row.scene { border-top: none; margin-top: 0; }
+
+  /* ---- outline row ---- */
+  .row {
+    position: relative; display: grid;
+    grid-template-columns: 30px 20px 28px 1fr auto;
+    align-items: start; column-gap: 8px;
+    padding: 7px 30px 7px 6px; border-radius: 4px;
+  }
+  .row:hover { background: color-mix(in srgb, var(--blue) 5%, transparent); }
+  .row.scene { margin-top: 6px; padding-top: 11px; border-top: 1px solid var(--scene-rule); }
+  .row.beat { margin-left: 30px; }
+  .row.beat::before {
+    content: ""; position: absolute; left: 6px; top: -2px; bottom: 8px;
+    border-left: 1px solid var(--line);
+  }
+
+  /* triangle — 2x larger */
+  .twirl {
+    grid-column: 1; width: 30px; height: 28px;
+    display: inline-flex; align-items: center; justify-content: center;
+    color: var(--faint); font-size: 19px; line-height: 1;
+    cursor: pointer; background: none; border: none; padding: 0;
+    transition: transform .15s ease, color .12s;
+  }
+  .twirl:hover { color: var(--ink); }
+  .twirl:focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; border-radius: 4px; }
+  .row.collapsed .twirl { transform: rotate(-90deg); }
+  .beat .twirl { visibility: hidden; }
+
+  .dot {
+    grid-column: 2; width: 13px; height: 13px; margin-top: 7px;
+    border-radius: 50%; border: 1.5px solid var(--faint); background: transparent;
+    cursor: pointer; justify-self: center;
+    transition: background .12s, border-color .12s, box-shadow .12s;
+  }
+  .dot:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+  .dot.drafted { border-color: var(--amber); background: var(--amber); box-shadow: 0 0 0 3px color-mix(in srgb, var(--amber) 20%, transparent); }
+  .dot.done    { border-color: var(--green); background: var(--green); box-shadow: 0 0 0 3px color-mix(in srgb, var(--green) 20%, transparent); }
+
+  .num {
+    grid-column: 3; font-size: 12.5px; color: var(--faint);
+    font-variant-numeric: tabular-nums; margin-top: 6px;
+    text-align: right; letter-spacing: -0.01em;
+  }
+
+  .body { grid-column: 4; min-width: 0; }
+
+  .title {
+    font-family: var(--serif); font-size: 16px; line-height: 1.4; color: var(--ink);
+    padding: 2px 3px; margin: 0 -3px; border-radius: 3px; cursor: text; outline: none;
+  }
+  .beat .title { font-size: 14.5px; }
+  .title:focus { background: var(--field); box-shadow: 0 0 0 2px var(--blue); }
+  .title:empty::before { content: "Untitled"; color: var(--faint); }
+
+  .summary { display: block; font-size: 13px; color: var(--dim); margin-top: 2px; max-width: 60ch; }
+  .summary .preview { display: inline-flex; align-items: baseline; gap: 6px; cursor: pointer; max-width: 100%; }
+  .summary .preview .txt { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-style: italic; }
+  .summary .preview.empty .txt { color: var(--faint); font-style: normal; }
+  .summary .preview .chev { color: var(--faint); font-size: 10px; flex: none; transition: transform .15s; }
+  .summary.open .preview .chev { transform: rotate(180deg); }
+  .summary .full {
+    display: none; margin-top: 5px; width: 100%;
+    font: inherit; font-size: 13px; line-height: 1.55; color: var(--ink);
+    background: color-mix(in srgb, var(--ink) 2.5%, var(--field));
+    border: 1px solid var(--line); border-radius: 4px; padding: 8px 10px;
+    resize: vertical; min-height: 62px;
+  }
+  .summary.open .preview { display: none; }
+  .summary.open .full { display: block; }
+  .summary .full:focus { outline: none; border-color: var(--blue); box-shadow: 0 0 0 2px var(--blue-soft); }
+
+  .rowtools { grid-column: 5; display: flex; gap: 2px; opacity: 0; transition: opacity .12s; margin-top: 4px; }
+  .row:hover .rowtools, .row:focus-within .rowtools { opacity: 1; }
+  .icon {
+    background: none; border: none; cursor: pointer; color: var(--faint); font-size: 13px;
+    width: 24px; height: 24px; border-radius: 4px;
+    display: inline-flex; align-items: center; justify-content: center;
+  }
+  .icon:hover { color: var(--ink); background: color-mix(in srgb, var(--ink) 8%, transparent); }
+  .icon:focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
+  .icon.add:hover { color: var(--blue); }
+  .drag { cursor: grab; letter-spacing: -2px; }
+
+  .children.hidden { display: none; }
+
+  .ghost-add {
+    display: inline-flex; align-items: center; gap: 4px;
+    margin: 3px 0 4px 40px; font: inherit; font-size: 12px; color: var(--faint);
+    background: none; border: 1px dashed transparent; border-radius: 4px;
+    padding: 3px 8px; cursor: pointer; opacity: .5; transition: opacity .12s, color .12s;
+  }
+  .unit:hover .ghost-add { opacity: .85; }
+  .ghost-add:hover { color: var(--blue); border-color: var(--line); background: var(--field); opacity: 1; }
+  .ghost-add:focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; opacity: 1; }
+
+  .addbar { margin: 12px 6px 0; display: flex; gap: 8px; }
+  .addbar .btn { color: var(--dim); }
+
+  .legend {
+    max-width: 620px; margin: 20px auto 0; display: flex; flex-wrap: wrap;
+    gap: 6px 20px; font-size: 12px; color: var(--dim); padding: 0 6px;
+  }
+  .legend span { display: inline-flex; align-items: center; gap: 7px; }
+  .swatch { width: 12px; height: 12px; border-radius: 50%; border: 1.5px solid var(--faint); }
+  .swatch.drafted { border-color: var(--amber); background: var(--amber); }
+  .swatch.done { border-color: var(--green); background: var(--green); }
+
+  /* undo toast */
+  .toast {
+    position: fixed; left: 50%; bottom: 26px; transform: translate(-50%, 20px);
+    display: flex; align-items: center; gap: 14px;
+    background: var(--ink); color: var(--paper);
+    padding: 10px 12px 10px 16px; border-radius: 7px;
+    box-shadow: 0 10px 30px -8px rgba(0,0,0,.45);
+    font-size: 13px; opacity: 0; pointer-events: none;
+    transition: opacity .18s, transform .18s; z-index: 40;
+  }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
+  .toast .undo {
+    font: inherit; font-weight: 600; font-size: 13px; letter-spacing: .02em;
+    color: var(--field); background: none;
+    border: 1px solid color-mix(in srgb, var(--paper) 40%, transparent);
+    border-radius: 5px; padding: 4px 12px; cursor: pointer;
+  }
+  .toast .undo:hover { background: color-mix(in srgb, var(--paper) 14%, transparent); }
+  .toast .dismiss {
+    font: inherit; font-size: 15px; line-height: 1; color: var(--paper);
+    background: none; border: none; cursor: pointer; opacity: .6;
+    padding: 4px 6px; border-radius: 5px;
+  }
+  .toast .dismiss:hover { opacity: 1; background: color-mix(in srgb, var(--paper) 14%, transparent); }
+  .toast .dismiss:focus-visible, .toast .undo:focus-visible { outline: 2px solid var(--paper); outline-offset: 1px; }
+
+  .theme-toggle {
+    position: fixed; top: 14px; right: 16px; font: inherit; font-size: 11.5px;
+    letter-spacing: .04em; text-transform: uppercase; color: var(--dim);
+    background: var(--field); border: 1px solid var(--line); border-radius: 20px;
+    padding: 5px 12px; cursor: pointer;
+  }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+
+<button class="theme-toggle" id="themeBtn" aria-label="Toggle light and dark">◐ theme</button>
+
+<div class="frame">
+  <p class="caption">
+    <b>GW&nbsp;3.6 · Slice&nbsp;8 — Outline editor (rev&nbsp;2).</b>
+    Bigger triangles · hover a <span class="k">status dot</span> for its meaning · colorblind-safe orange/green ·
+    <b>＋</b> on a scene inserts a scene, <b>＋</b> on a beat inserts a beat · delete cascades &amp; is undoable.
+    <em>Everything is live — delete something and watch for the Undo toast.</em>
+  </p>
+
+  <div class="galley" role="region" aria-label="Outline editor mockup">
+    <div class="tabstrip" aria-hidden="true">
+      <span class="tab">Manuscript</span>
+      <span class="tab active">Outline</span>
+      <span class="tab">Concept</span>
+      <span class="tab">Editor's Letter</span>
+      <span class="tab">Canon</span>
+      <span class="tab">Continuity</span>
+    </div>
+
+    <div class="toolbar">
+      <div>
+        <h2>Outline</h2>
+        <div class="meta" id="meta">— edited Jul 24</div>
+      </div>
+      <div class="tb-actions">
+        <button class="btn" id="collapseAll">Collapse all</button>
+        <button class="btn" id="expandAll">Expand all</button>
+      </div>
+    </div>
+
+    <div class="sheet" id="sheet"><!-- rendered by script --></div>
+  </div>
+
+  <div class="legend">
+    <span><span class="swatch"></span> Idea</span>
+    <span><span class="swatch drafted"></span> Drafted</span>
+    <span><span class="swatch done"></span> Done</span>
+    <span style="color:var(--faint)">— click any dot to cycle · hover for its name</span>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite">
+  <span id="toastMsg">Deleted</span>
+  <button class="undo" id="undoBtn">Undo</button>
+  <button class="dismiss" id="dismissBtn" title="Dismiss" aria-label="Dismiss">✕</button>
+</div>
+
+<script>
+  const sheet = document.getElementById('sheet');
+  const ORDER = ['idea', 'drafted', 'done'];
+  const LABEL = { idea: 'Idea', drafted: 'Drafted', done: 'Done' };
+
+  let uid = 100;
+  const nid = () => ++uid;
+  const newScene = () => ({ id: nid(), title: '', status: 'idea', summary: '', collapsed: false, beats: [] });
+  const newBeat  = () => ({ id: nid(), title: '', status: 'idea', summary: '' });
+
+  let scenes = [
+    { id: nid(), title: "The Ambush at Halloran's Reach", status: 'done', collapsed: false,
+      summary: "Dana and Kess get separated when the wagon breaks the ice — Kess goes under, Dana can't reach her. The escort scatters. First time we see Dana freeze under pressure; plant the flashback trigger (cold water) that pays off in ch. 9.",
+      beats: [
+        { id: nid(), title: "Kess spots the tripwire too late", status: 'done', summary: "" },
+        { id: nid(), title: "Dana freezes — the cold-water flashback fires", status: 'drafted', summary: "Half a page of interiority; keep it tight so the action doesn't stall." },
+      ] },
+    { id: nid(), title: "Aftermath at the Wall", status: 'drafted', collapsed: false,
+      summary: "Survivors regroup; Dana lies about what happened to Kess. The lie becomes the engine of Act II — everyone treats her as a hero for a rescue she didn't make.",
+      beats: [ { id: nid(), title: "The captain pins a medal she doesn't want", status: 'idea', summary: "" } ] },
+    { id: nid(), title: "Kess washes up alive, three towns downriver", status: 'idea', collapsed: false, summary: "", beats: [] },
+  ];
+
+  let focusNext = null;          // {si, bi} to focus after render
+  let pending = null;            // one-level undo
+
+  const esc = s => (s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const statusClass = s => s === 'idea' ? '' : s;
+  const nextStatus = s => ORDER[(ORDER.indexOf(s) + 1) % ORDER.length];
+
+  function summaryHTML(s) {
+    const empty = s ? '' : ' empty';
+    const txt = s ? esc(s) : 'Click to add a summary…';
+    return `<div class="summary"><span class="preview${empty}"><span class="txt">${txt}</span><span class="chev">▾</span></span><textarea class="full">${esc(s)}</textarea></div>`;
+  }
+  function tools(kind) {
+    const addTitle = kind === 'scene' ? 'Insert scene below' : 'Insert beat below';
+    const delTitle = kind === 'scene' ? 'Delete scene (and its beats)' : 'Delete beat';
+    return `<div class="rowtools">
+      <button class="icon add" data-act="${kind === 'scene' ? 'add-scene' : 'add-beat-after'}" title="${addTitle}" aria-label="${addTitle}">＋</button>
+      <button class="icon" data-act="del" title="${delTitle}" aria-label="${delTitle}">✕</button>
+      <button class="icon drag" title="Drag to reorder" aria-label="Drag to reorder">⋮⋮</button>
+    </div>`;
+  }
+  function sceneRow(sc, si) {
+    return `<div class="row scene${sc.collapsed ? ' collapsed' : ''}" data-si="${si}" data-bi="">
+      <button class="twirl" data-act="twirl" title="${sc.collapsed ? 'Expand' : 'Collapse'}" aria-label="${sc.collapsed ? 'Expand scene' : 'Collapse scene'}">▾</button>
+      <button class="dot ${statusClass(sc.status)}" data-act="status" title="${LABEL[sc.status]}" aria-label="Status: ${LABEL[sc.status]}. Click to change."></button>
+      <span class="num">${si + 1}</span>
+      <div class="body"><div class="title" contenteditable="true" spellcheck="false">${esc(sc.title)}</div>${summaryHTML(sc.summary)}</div>
+      ${tools('scene')}
+    </div>`;
+  }
+  function beatRow(b, si, bi) {
+    return `<div class="row beat" data-si="${si}" data-bi="${bi}">
+      <button class="twirl" tabindex="-1" aria-hidden="true">▾</button>
+      <button class="dot ${statusClass(b.status)}" data-act="status" title="${LABEL[b.status]}" aria-label="Status: ${LABEL[b.status]}. Click to change."></button>
+      <span class="num">${si + 1}.${bi + 1}</span>
+      <div class="body"><div class="title" contenteditable="true" spellcheck="false">${esc(b.title)}</div>${summaryHTML(b.summary)}</div>
+      ${tools('beat')}
+    </div>`;
+  }
+
+  // Build markup as a string, then parse it through DOMParser and mount with
+  // replaceChildren — no innerHTML assignment. All dynamic text is esc()'d.
+  function markup() {
+    let html = '';
+    scenes.forEach((sc, si) => {
+      html += `<div class="unit">${sceneRow(sc, si)}<div class="children${sc.collapsed ? ' hidden' : ''}">`;
+      sc.beats.forEach((b, bi) => { html += beatRow(b, si, bi); });
+      html += `<button class="ghost-add" data-act="add-beat-end" data-si="${si}" title="Add a beat to this scene">＋ beat</button>`;
+      html += `</div></div>`;
+    });
+    html += `<div class="addbar"><button class="btn" data-act="add-scene-end">＋ Add scene</button></div>`;
+    return html;
+  }
+
+  function render() {
+    const parsed = new DOMParser().parseFromString(markup(), 'text/html');
+    sheet.replaceChildren(...parsed.body.childNodes);
+
+    const nBeats = scenes.reduce((n, s) => n + s.beats.length, 0);
+    document.getElementById('meta').textContent =
+      `${scenes.length} scene${scenes.length !== 1 ? 's' : ''} · ${nBeats} beat${nBeats !== 1 ? 's' : ''} · edited Jul 24`;
+
+    if (focusNext) {
+      const sel = focusNext.bi == null
+        ? `.row.scene[data-si="${focusNext.si}"] .title`
+        : `.row.beat[data-si="${focusNext.si}"][data-bi="${focusNext.bi}"] .title`;
+      const el = sheet.querySelector(sel);
+      if (el) el.focus();
+      focusNext = null;
+    }
+  }
+
+  function idxOf(el) {
+    const r = el.closest('.row');
+    return { si: +r.dataset.si, bi: r.dataset.bi === '' ? null : +r.dataset.bi };
+  }
+
+  // ---- delete + one-level undo ----
+  // The toast is persistent: it stays until (1) another delete replaces it,
+  // (2) any insert finalizes it, or (3) the user dismisses it. No auto-timeout.
+  function showToast(msg) {
+    document.getElementById('toastMsg').textContent = msg;
+    document.getElementById('toast').classList.add('show');
+  }
+  function hideToast() {
+    document.getElementById('toast').classList.remove('show');
+  }
+  // Commit the pending delete (drop the undo) and clear the toast.
+  function finalizePending() {
+    if (!pending) return;
+    pending = null;
+    hideToast();
+  }
+  function deleteItem(si, bi) {
+    let msg, obj;
+    if (bi == null) {
+      obj = scenes[si];
+      scenes.splice(si, 1);
+      const n = obj.beats.length;
+      msg = n ? `Scene + ${n} beat${n > 1 ? 's' : ''} deleted` : 'Scene deleted';
+      pending = { restore: () => scenes.splice(si, 0, obj) };
+    } else {
+      obj = scenes[si].beats[bi];
+      scenes[si].beats.splice(bi, 1);
+      msg = 'Beat deleted';
+      pending = { restore: () => scenes[si].beats.splice(bi, 0, obj) };
+    }
+    render();
+    showToast(msg);
+  }
+  document.getElementById('undoBtn').addEventListener('click', () => {
+    if (pending) { pending.restore(); pending = null; render(); }
+    hideToast();
+  });
+  document.getElementById('dismissBtn').addEventListener('click', finalizePending);
+
+  // ---- delegated clicks ----
+  sheet.addEventListener('click', (e) => {
+    const pv = e.target.closest('.preview');
+    if (pv) {
+      const w = pv.closest('.summary');
+      w.classList.add('open');
+      const ta = w.querySelector('.full');
+      ta.focus(); ta.selectionStart = ta.selectionEnd = ta.value.length;
+      return;
+    }
+    const btn = e.target.closest('[data-act]');
+    if (!btn) return;
+    const act = btn.dataset.act;
+    if (act === 'twirl') { const { si } = idxOf(btn); scenes[si].collapsed = !scenes[si].collapsed; render(); }
+    else if (act === 'status') {
+      const { si, bi } = idxOf(btn);
+      const t = bi == null ? scenes[si] : scenes[si].beats[bi];
+      t.status = nextStatus(t.status); render();
+    }
+    else if (act === 'add-scene') { finalizePending(); const { si } = idxOf(btn); scenes.splice(si + 1, 0, newScene()); focusNext = { si: si + 1, bi: null }; render(); }
+    else if (act === 'add-scene-end') { finalizePending(); scenes.push(newScene()); focusNext = { si: scenes.length - 1, bi: null }; render(); }
+    else if (act === 'add-beat-after') { finalizePending(); const { si, bi } = idxOf(btn); scenes[si].beats.splice(bi + 1, 0, newBeat()); focusNext = { si, bi: bi + 1 }; render(); }
+    else if (act === 'add-beat-end') { finalizePending(); const si = +btn.dataset.si; scenes[si].beats.push(newBeat()); focusNext = { si, bi: scenes[si].beats.length - 1 }; render(); }
+    else if (act === 'del') { const { si, bi } = idxOf(btn); deleteItem(si, bi); }
+  });
+
+  // ---- live edit sync (so a re-render never loses typed text) ----
+  sheet.addEventListener('input', (e) => {
+    const row = e.target.closest('.row'); if (!row) return;
+    const si = +row.dataset.si, bi = row.dataset.bi === '' ? null : +row.dataset.bi;
+    const t = bi == null ? scenes[si] : scenes[si].beats[bi];
+    if (e.target.classList.contains('title')) t.title = e.target.textContent;
+    else if (e.target.classList.contains('full')) t.summary = e.target.value;
+  });
+
+  // collapse the open summary editor back to a preview on blur
+  sheet.addEventListener('focusout', (e) => {
+    if (!e.target.classList.contains('full')) return;
+    const w = e.target.closest('.summary');
+    const val = e.target.value.trim();
+    const pv = w.querySelector('.preview'), txt = pv.querySelector('.txt');
+    txt.textContent = val || 'Click to add a summary…';
+    pv.classList.toggle('empty', !val);
+    w.classList.remove('open');
+  });
+
+  document.getElementById('collapseAll').addEventListener('click', () => { scenes.forEach(s => s.collapsed = true); render(); });
+  document.getElementById('expandAll').addEventListener('click', () => { scenes.forEach(s => s.collapsed = false); render(); });
+
+  const root = document.documentElement;
+  document.getElementById('themeBtn').addEventListener('click', () => {
+    const cur = root.getAttribute('data-theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+    root.setAttribute('data-theme', cur === 'dark' ? 'light' : 'dark');
+  });
+
+  render();
+</script>

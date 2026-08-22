@@ -1,0 +1,2460 @@
+/* ============================================================
+   Ghost Writer 2.0 — "The Blue Pencil" workspace theme
+   Adapted (not imported) from prototype/styles.css.
+
+   A typesetter's desk at night: paper galley on ink-dark desk;
+   red pencil = editor severity, blue pencil = AI-origin text.
+   Serif for manuscript, understated sans chrome.
+
+   EVERYTHING here is scoped under .bp-root so the legacy Tailwind
+   pages (dashboard sidebar, project detail, calibration) are never
+   restyled. New workspace surfaces opt in by wrapping in .bp-root.
+   ============================================================ */
+
+/* Fonts are loaded via <link> tags in frontend/index.html — an @import here
+   would land mid-stylesheet after Vite bundles CSS and be silently ignored. */
+
+.bp-root {
+  /* desk */
+  --bp-ink-0: #101219;
+  --bp-ink-1: #161923;
+  --bp-ink-2: #1d2130;
+  --bp-ink-3: #262b3d;
+  --bp-ink-line: #2e3448;
+  --bp-ink-text: #d9d5c9;
+  --bp-ink-text-dim: #8b8fa3;
+  --bp-ink-text-faint: #5d6175;
+
+  /* paper */
+  --bp-paper: #f6f1e5;
+  --bp-paper-shade: #ede6d4;
+  --bp-paper-line: #ddd3bc;
+  --bp-paper-text: #211d16;
+  --bp-paper-text-dim: #6f6754;
+  --bp-paper-field: #fff;      /* a bright input field on cream paper (slip revise box) */
+  --bp-paper-strike: #948a74;  /* muted ink for struck-through (deleted) diff text */
+
+  /* pencils
+     Colorblind-safe ink system (the writer is red-green colorblind):
+       · editor  = bright VERMILLION (never darker than the #c8462f ceiling)
+       · strength = TEAL (green is retired entirely — no hue-only meaning)
+     Every severity/status cue also carries a non-hue cue (border-style,
+     label, or position); hue alone never encodes meaning. */
+  --bp-red: #d4553a;         /* editor's pencil — Must */
+  --bp-red-soft: #e8907c;
+  --bp-red-wash: rgba(212, 85, 58, .06);   /* danger/error background wash */
+  --bp-red-tint: rgba(212, 85, 58, .10);   /* Must anchor fill on paper */
+  --bp-red-line: rgba(212, 85, 58, .35);   /* Must border / rule alpha */
+  --bp-amber: #b07f2e;       /* Should */
+  --bp-amber-soft: #d8b36a;  /* Should — lighter text on dark chips */
+  /* teal replaces the retired green family — teal separates from vermillion
+     (deutan/protan) and from the blue writer ink (by lightness + role). */
+  --bp-teal: #2e8f8f;        /* strengths / approvals / done */
+  --bp-teal-soft: #5fb3b3;   /* strengths — lighter text on dark chips */
+  --bp-teal-wash: rgba(46, 143, 143, .10); /* strength fill */
+  --bp-teal-tint: rgba(46, 143, 143, .18); /* strength chip / hover */
+  --bp-green: var(--bp-teal);        /* legacy alias — green is retired; do not reintroduce */
+  --bp-green-soft: var(--bp-teal-soft);
+  --bp-blue: #3a66c4;        /* the blue pencil — AI origin */
+  --bp-blue-ink: #7e9fe8;    /* AI accents on desk */
+  --bp-blue-wash: #e4ebfa;   /* AI draft tint on paper (a wash under the blue pencil) */
+  --bp-blue-edit-wash: #eef2fb; /* AI edit tint — a cooler, paler wash so a revision reads distinct from a fresh draft */
+  --bp-gold: #c9a24b;        /* money */
+  --bp-gold-deep: #8a6d1f;   /* money, legible on paper-colored (primary) buttons */
+
+  --bp-serif-display: "Instrument Serif", Georgia, "Times New Roman", serif;
+  --bp-serif-body: "Newsreader", Georgia, serif;
+  --bp-sans: "Archivo", "Segoe UI", system-ui, sans-serif;
+  --bp-mono: "Spline Sans Mono", Consolas, ui-monospace, monospace;
+
+  --bp-r: 3px;
+  --bp-shadow-paper:
+    0 1px 0 rgba(255, 255, 255, .4) inset,
+    0 18px 50px -18px rgba(0, 0, 0, .65),
+    0 4px 14px -6px rgba(0, 0, 0, .5);
+
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--bp-ink-0);
+  color: var(--bp-ink-text);
+  font-family: var(--bp-sans);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+/* grain + vignette on the desk */
+.bp-root::before {
+  content: "";
+  position: absolute; inset: 0; pointer-events: none; z-index: 0;
+  background:
+    radial-gradient(120% 90% at 50% 0%, rgba(62, 80, 140, .10), transparent 60%),
+    radial-gradient(90% 70% at 85% 100%, rgba(212, 85, 58, .05), transparent 55%);
+}
+
+.bp-root ::selection { background: rgba(58, 102, 196, .35); }
+.bp-root button { font: inherit; color: inherit; background: none; border: none; cursor: pointer; }
+
+/* ---------- top bar ---------- */
+
+.bp-topbar {
+  position: relative; z-index: 2;
+  display: flex; align-items: center; gap: 18px;
+  padding: 0 22px; height: 52px; flex: none;
+  border-bottom: 1px solid var(--bp-ink-line);
+  background: linear-gradient(var(--bp-ink-1), var(--bp-ink-0));
+}
+.bp-wordmark {
+  font-family: var(--bp-serif-display); font-size: 22px; letter-spacing: .01em;
+  color: var(--bp-paper); text-decoration: none;
+  display: inline-flex; align-items: baseline; gap: 9px;
+}
+.bp-wordmark .bp-tick {
+  color: var(--bp-blue-ink); font-family: var(--bp-mono);
+  font-size: 10.5px; letter-spacing: .16em;
+}
+.bp-crumb { color: var(--bp-ink-text-dim); font-size: 13px; }
+.bp-crumb b { color: var(--bp-ink-text); font-weight: 500; }
+.bp-topbar .bp-spacer { flex: 1; }
+.bp-toplink {
+  color: var(--bp-ink-text-dim); font-size: 13px; text-decoration: none;
+  padding: 6px 11px; border-radius: var(--bp-r); transition: color .15s, background .15s;
+}
+.bp-toplink:hover { color: var(--bp-paper); background: var(--bp-ink-2); }
+/* App-nav links (Library / Studio) read as navigation at rest, not just on
+   hover — brighter text + a dotted underline so the way back is discoverable
+   (GW3.1 #8). */
+.bp-toplink-nav {
+  color: var(--bp-ink-text);
+  text-decoration: underline dotted var(--bp-ink-line); text-underline-offset: 3px;
+}
+.bp-toplink-nav:hover { color: var(--bp-paper); text-decoration-color: var(--bp-blue-ink); }
+
+/* word-count meter — a quiet monospace pill. */
+.bp-wordcount {
+  font-family: var(--bp-mono); font-size: 11px; color: var(--bp-ink-text-dim);
+  border: 1px solid var(--bp-ink-line); padding: 4px 10px; border-radius: 99px;
+  font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+
+/* session cost meter — a LABELED money pill (the "cost" word + a $ figure carry
+   the meaning; gold is decoration, so it's colourblind-safe). */
+.bp-costmeter {
+  display: inline-flex; align-items: baseline; gap: 6px;
+  font-family: var(--bp-mono); font-size: 11px; color: var(--bp-gold);
+  border: 1px solid rgba(201, 162, 75, .35); padding: 4px 10px; border-radius: 99px;
+  font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.bp-costmeter-label {
+  font-size: 8.5px; letter-spacing: .12em; text-transform: uppercase;
+  color: var(--bp-ink-text-faint);
+}
+
+/* History toggle — a real control that reads its open/closed state. */
+.bp-history-toggle {
+  font-size: 13px; color: var(--bp-ink-text-dim);
+  padding: 6px 13px; border-radius: var(--bp-r);
+  border: 1px solid var(--bp-ink-line); background: transparent;
+  transition: color .15s, background .15s, border-color .15s;
+}
+.bp-history-toggle:hover { color: var(--bp-paper); border-color: var(--bp-ink-text-faint); }
+.bp-history-toggle.bp-on {
+  color: var(--bp-paper); background: var(--bp-ink-2); border-color: var(--bp-blue);
+}
+
+/* ---------- library ---------- */
+
+.bp-stage { position: relative; z-index: 1; flex: 1; min-height: 0; display: flex; }
+.bp-library { flex: 1; min-height: 0; overflow-y: auto; }
+.bp-lib-wrap { max-width: 1060px; margin: 0 auto; padding: 66px 40px 90px; width: 100%; }
+
+.bp-lib-head {
+  display: flex; align-items: flex-end; justify-content: space-between;
+  gap: 24px; margin-bottom: 44px; flex-wrap: wrap;
+}
+.bp-lib-head h1 {
+  font-family: var(--bp-serif-display); font-weight: 400; font-size: 46px;
+  color: var(--bp-paper); line-height: 1.04; margin: 0;
+}
+.bp-lib-head h1 em { color: var(--bp-blue-ink); font-style: italic; }
+.bp-lib-head .bp-sub { color: var(--bp-ink-text-dim); margin-top: 10px; font-size: 13.5px; max-width: 44ch; }
+
+.bp-btn {
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 10px 17px; border-radius: var(--bp-r);
+  font-size: 13px; font-weight: 500; letter-spacing: .02em;
+  border: 1px solid var(--bp-ink-line); color: var(--bp-ink-text);
+  text-decoration: none; transition: all .15s ease; white-space: nowrap;
+}
+.bp-btn:hover { border-color: var(--bp-ink-text-faint); color: var(--bp-paper); }
+.bp-btn.bp-primary { background: var(--bp-paper); color: var(--bp-paper-text); border-color: var(--bp-paper); }
+.bp-btn.bp-primary:hover { background: #fff; }
+
+.bp-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(288px, 1fr));
+  gap: 18px;
+}
+
+.bp-card {
+  position: relative; display: block; text-decoration: none;
+  background: var(--bp-ink-1); border: 1px solid var(--bp-ink-line);
+  border-radius: 4px; padding: 22px 22px 18px;
+  transition: transform .18s ease, border-color .18s ease, background .18s;
+  overflow: hidden; min-height: 168px;
+}
+.bp-card::before {
+  content: ""; position: absolute; top: 0; left: 0; right: 0; height: 3px;
+  background: var(--bp-ink-3);
+}
+.bp-card.bp-writes::before { background: linear-gradient(90deg, var(--bp-blue) 0 55%, var(--bp-ink-3) 55%); }
+.bp-card:hover { transform: translateY(-3px); border-color: var(--bp-ink-text-faint); background: var(--bp-ink-2); }
+.bp-card:focus-visible { outline: 2px solid var(--bp-blue-ink); outline-offset: 2px; }
+
+.bp-card .bp-form {
+  font-family: var(--bp-mono); font-size: 10px; letter-spacing: .14em;
+  text-transform: uppercase; color: var(--bp-blue-ink); margin-bottom: 10px;
+}
+.bp-card h3 {
+  font-family: var(--bp-serif-display); font-weight: 400; font-size: 24px;
+  color: var(--bp-paper); line-height: 1.14; margin: 0;
+}
+.bp-card .bp-desc {
+  margin-top: 10px; font-size: 12.5px; color: var(--bp-ink-text-dim);
+  line-height: 1.6; display: -webkit-box; -webkit-line-clamp: 2;
+  line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.bp-card .bp-foot {
+  margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--bp-ink-line);
+  display: flex; justify-content: space-between; gap: 12px;
+  font-family: var(--bp-mono); font-size: 11px; color: var(--bp-ink-text-faint);
+}
+
+/* --- card overflow menu (GW 3.7: per-story Export) --- */
+.bp-card-wrap { position: relative; display: block; }
+.bp-card-menu { position: absolute; top: 12px; right: 12px; z-index: 5; }
+.bp-card-menu-btn {
+  width: 28px; height: 28px; border-radius: 4px; line-height: 1;
+  border: 1px solid transparent; background: transparent;
+  color: var(--bp-ink-text-faint); font-size: 18px; cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  transition: background .16s, color .16s, border-color .16s;
+}
+.bp-card-menu-btn:hover { background: var(--bp-ink-2); color: var(--bp-ink-text); border-color: var(--bp-ink-line); }
+.bp-card-menu-btn:focus-visible { outline: 2px solid var(--bp-blue-ink); outline-offset: 2px; }
+.bp-menu-pop {
+  position: absolute; top: 32px; right: 0; min-width: 148px;
+  background: var(--bp-ink-2); border: 1px solid var(--bp-ink-line);
+  border-radius: 6px; padding: 5px; z-index: 10;
+  box-shadow: 0 16px 40px -12px rgba(0, 0, 0, .6);
+}
+.bp-menu-item {
+  display: block; width: 100%; text-align: left; cursor: pointer;
+  background: transparent; border: none; border-radius: 4px;
+  padding: 8px 10px; font-family: var(--bp-sans); font-size: 13px;
+  color: var(--bp-ink-text);
+}
+.bp-menu-item:hover { background: var(--bp-ink-3); color: var(--bp-paper); }
+
+/* Screen-reader-only file input backing the Import button. */
+.bp-visually-hidden {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+}
+
+.bp-new {
+  border: 1px dashed var(--bp-ink-line); border-radius: 4px; text-decoration: none;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 8px; min-height: 168px; color: var(--bp-ink-text-faint); transition: all .18s;
+}
+.bp-new:hover { color: var(--bp-blue-ink); border-color: var(--bp-blue); }
+.bp-new .bp-plus { font-family: var(--bp-serif-display); font-size: 34px; line-height: 1; }
+.bp-new small { font-size: 12px; }
+
+/* library states: empty / skeleton / error */
+.bp-empty {
+  max-width: 460px; margin: 40px auto; text-align: center;
+  display: flex; flex-direction: column; align-items: center; gap: 16px;
+  color: var(--bp-ink-text-dim);
+}
+.bp-empty .bp-empty-mark { font-family: var(--bp-serif-display); font-size: 40px; color: var(--bp-ink-text-faint); line-height: 1; }
+.bp-empty h2 { font-family: var(--bp-serif-display); font-weight: 400; font-size: 27px; color: var(--bp-paper); margin: 0; }
+.bp-empty p { font-size: 13.5px; line-height: 1.65; margin: 0; }
+/* secondary action — a quiet ink link under the CTA */
+.bp-empty-alt {
+  font-family: var(--bp-sans); font-size: 12.5px; color: var(--bp-blue);
+  text-decoration: underline dotted; text-underline-offset: 3px;
+  padding: 2px 4px; transition: color .15s ease;
+}
+.bp-empty-alt:hover:not(:disabled) { color: var(--bp-blue-ink); }
+.bp-empty-alt:disabled { opacity: .55; cursor: default; text-decoration: none; }
+.bp-empty-error {
+  font-size: 12px; line-height: 1.5; color: var(--bp-red-soft); max-width: 380px;
+}
+
+.bp-skel {
+  background: var(--bp-ink-1); border: 1px solid var(--bp-ink-line);
+  border-radius: 4px; padding: 22px; min-height: 168px; overflow: hidden;
+}
+.bp-skel-line {
+  height: 12px; border-radius: 3px; margin-bottom: 12px;
+  background: linear-gradient(90deg, var(--bp-ink-2) 0%, var(--bp-ink-3) 40%, var(--bp-ink-2) 80%);
+  background-size: 200% 100%; animation: bp-shimmer 1.4s ease-in-out infinite;
+}
+.bp-skel-line.bp-w-40 { width: 40%; }
+.bp-skel-line.bp-w-80 { width: 80%; }
+.bp-skel-line.bp-w-60 { width: 60%; }
+@keyframes bp-shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+@media (prefers-reduced-motion: reduce) { .bp-skel-line { animation: none; } }
+
+.bp-error {
+  max-width: 480px; margin: 48px auto; text-align: center;
+  display: flex; flex-direction: column; align-items: center; gap: 14px;
+}
+.bp-error .bp-error-mark {
+  width: 34px; height: 34px; border-radius: 50%;
+  border: 1px solid rgba(212, 85, 58, .5); color: var(--bp-red-soft);
+  display: grid; place-items: center; font-family: var(--bp-serif-display); font-size: 20px;
+}
+.bp-error h2 { font-family: var(--bp-serif-display); font-weight: 400; font-size: 24px; color: var(--bp-paper); margin: 0; }
+.bp-error p { font-size: 13px; color: var(--bp-ink-text-dim); line-height: 1.6; margin: 0; }
+/* small monospace detail line — shared by the error state and on-paper notes */
+.bp-detail { font-family: var(--bp-mono); font-size: 11px; color: var(--bp-ink-text-faint); }
+.bp-detail.bp-detail-warn { color: var(--bp-red); }
+
+/* ---------- the desk: two panes ---------- */
+/* LEFT ~58% galley (the manuscript) · RIGHT ~42% table (the read). */
+
+.bp-galley {
+  width: 58%; min-width: 0; flex: none;
+  display: flex; flex-direction: column;
+  border-right: 1px solid var(--bp-ink-line);
+}
+.bp-ms-scroll { flex: 1; overflow-y: auto; padding: 44px 36px 120px; }
+
+/* ---------- galley: the five-document switcher (Task 5) ---------- */
+/* Mono small-caps tabs over one paper surface; the active tab is paper-bright
+   with a blue-pencil underline. */
+.bp-galley-tabs {
+  flex: none; display: flex; gap: 2px; padding: 10px 20px 0;
+  border-bottom: 1px solid var(--bp-ink-line);
+  background: var(--bp-ink-1); overflow-x: auto;
+}
+.bp-galley-tab {
+  flex: none; font-family: var(--bp-mono); font-size: 10.5px; letter-spacing: .09em;
+  text-transform: uppercase; color: var(--bp-ink-text-faint);
+  padding: 9px 13px 11px; background: none; border: none;
+  border-bottom: 2px solid transparent; cursor: pointer; white-space: nowrap;
+  transition: color .14s, border-color .14s;
+}
+.bp-galley-tab:hover { color: var(--bp-ink-text-dim); }
+/* Active tab: the underline uses --bp-blue-ink (the visible "3.2" blue), not
+   --bp-blue (#3a66c4 reads as no-underline on the near-black bar). UAT #10. */
+.bp-galley-tab.bp-on { color: var(--bp-paper); border-bottom-color: var(--bp-blue-ink); }
+.bp-galley-tab:focus-visible { outline: 2px solid var(--bp-blue-ink); outline-offset: -2px; }
+/* The manuscript stays mounted but hidden when another doc is active. */
+.bp-galley-doc[hidden] { display: none; }
+
+/* Shared paper-doc chrome (letter / continuity / canon / concept). */
+.bp-galley-skel { display: flex; flex-direction: column; gap: 14px; padding: 14px 0; }
+.bp-galley-skel .bp-skel-line {
+  background: linear-gradient(90deg, var(--bp-paper-shade) 0%, var(--bp-paper-line) 45%, var(--bp-paper-shade) 85%);
+  background-size: 200% 100%;
+}
+.bp-galley-empty { text-align: center; color: var(--bp-paper-text-dim); padding: 66px 12px; }
+.bp-galley-empty-big {
+  display: block; font-family: var(--bp-serif-display); font-size: 27px;
+  color: var(--bp-paper-text-dim); margin-bottom: 12px; letter-spacing: -.01em;
+}
+.bp-galley-empty p {
+  font-family: var(--bp-serif-body); font-size: 15px; line-height: 1.6;
+  max-width: 42ch; margin: 0 auto;
+}
+.bp-galley-empty .bp-btn { margin-top: 20px; }
+.bp-galley-docerror { padding: 44px 0; color: var(--bp-paper-text-dim); }
+.bp-galley-docerror-lead {
+  font-family: var(--bp-serif-display); font-size: 21px; color: var(--bp-paper-text); margin: 0 0 8px;
+}
+.bp-galley-docerror .bp-detail { color: var(--bp-paper-text-dim); }
+.bp-galley-docerror .bp-ms-linkbtn { margin-top: 14px; }
+
+/* ---- the letter reads like a LETTER ---- */
+.bp-letter-greet {
+  font-family: var(--bp-serif-body); font-style: italic; font-size: 17px;
+  color: var(--bp-paper-text-dim); margin-bottom: 18px;
+}
+.bp-letter-open {
+  font-family: var(--bp-serif-body); font-size: 17px; line-height: 1.72;
+  color: var(--bp-paper-text); margin-bottom: 20px;
+}
+.bp-score-list { border-top: 1px solid var(--bp-paper-line); margin: 30px 0 26px; }
+.bp-score-row {
+  display: grid; grid-template-columns: auto 1fr; gap: 3px 18px;
+  padding: 15px 0; border-bottom: 1px solid var(--bp-paper-line);
+}
+.bp-score-n {
+  grid-row: span 2; align-self: center; font-family: var(--bp-serif-display);
+  font-size: 34px; line-height: 1; color: var(--bp-red);
+}
+.bp-score-d {
+  font-family: var(--bp-sans); font-weight: 600; font-size: 13px;
+  letter-spacing: .02em; color: var(--bp-paper-text);
+}
+.bp-score-up {
+  font-family: var(--bp-serif-body); font-size: 14.5px; line-height: 1.5;
+  color: var(--bp-paper-text-dim);
+}
+.bp-score-up b { color: var(--bp-paper-text); font-weight: 600; }
+/* "Rules that fired" — the house rules that informed this score, pencilled in the
+   margin like a librarian's catalog code. Passive labels (cursor:help for the
+   hover text), never controls; no hue-only meaning — they read by shape + mono. */
+.bp-score-rules {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px;
+}
+.bp-score-rules-label {
+  font-family: var(--bp-mono); font-size: 8.5px; letter-spacing: .16em;
+  text-transform: uppercase; color: var(--bp-paper-text-dim);
+}
+.bp-rule-chip {
+  font-family: var(--bp-mono); font-size: 9.5px; letter-spacing: .04em;
+  color: var(--bp-paper-text-dim); background: transparent;
+  border: 1px solid var(--bp-paper-line); border-radius: 99px;
+  padding: 1px 7px; cursor: help; user-select: none; white-space: nowrap;
+}
+.bp-rule-chip:hover { color: var(--bp-paper-text); border-color: var(--bp-paper-text-dim); }
+.bp-plan-h {
+  font-family: var(--bp-mono); font-size: 10px; letter-spacing: .2em;
+  text-transform: uppercase; color: var(--bp-paper-text-dim); margin: 24px 0 10px;
+}
+/* Severity is carried by the WORD label + a token-colored marker — never hue
+   alone (CVD-safe, matching the anchor legend). */
+.bp-plan-item {
+  display: flex; align-items: baseline; gap: 10px;
+  font-family: var(--bp-serif-body); font-size: 15.5px; line-height: 1.55;
+  color: var(--bp-paper-text); padding: 6px 0 6px 18px; position: relative;
+}
+.bp-plan-item::before {
+  content: ""; position: absolute; left: 0; top: 12px;
+  width: 8px; height: 8px; border-radius: 2px;
+}
+.bp-plan-must::before { background: var(--bp-red); }
+.bp-plan-should::before { background: var(--bp-amber); border-radius: 0; }
+.bp-plan-could::before { background: var(--bp-paper-text-dim); border-radius: 50%; }
+.bp-plan-sev {
+  flex: none; width: 48px; font-family: var(--bp-mono); font-size: 8.5px;
+  font-weight: 500; letter-spacing: .12em; text-transform: uppercase;
+  padding-top: 3px;
+}
+.bp-plan-must .bp-plan-sev { color: var(--bp-red); }
+.bp-plan-should .bp-plan-sev { color: var(--bp-amber); }
+.bp-plan-could .bp-plan-sev { color: var(--bp-paper-text-dim); }
+.bp-letter-sign {
+  font-family: var(--bp-serif-body); font-style: italic; font-size: 16px;
+  color: var(--bp-paper-text-dim); margin-top: 26px;
+}
+
+/* ---- the canon reads like a BOOK ---- */
+.bp-canon-group { margin-bottom: 6px; }
+.bp-canon-entity {
+  font-family: var(--bp-mono); font-size: 10px; letter-spacing: .2em;
+  text-transform: uppercase; color: var(--bp-red); margin: 28px 0 12px;
+}
+.bp-canon-group:first-of-type .bp-canon-entity { margin-top: 0; }
+.bp-canon-fact {
+  font-family: var(--bp-serif-body); font-size: 16px; line-height: 1.62;
+  color: var(--bp-paper-text); padding: 9px 0 10px 16px;
+  border-left: 2px solid var(--bp-paper-line); margin-bottom: 10px;
+}
+.bp-canon-fid {
+  font-family: var(--bp-mono); font-size: 9px; letter-spacing: .06em;
+  color: var(--bp-blue); margin-right: 8px;
+}
+.bp-canon-text { color: var(--bp-paper-text); }
+.bp-canon-meta {
+  display: block; font-family: var(--bp-mono); font-size: 9.5px;
+  letter-spacing: .03em; color: var(--bp-paper-text-dim); margin-top: 6px;
+}
+
+/* ---- writer-held controls on the canon book (GW 3.4) ----
+   Paper register, not the desk's ink chrome: quiet text-buttons on cream, a
+   bright field for edits, a red-weighted confirm for the one destructive act.
+   Word labels carry every meaning (hue is only ever redundant) — CVD-safe. */
+
+/* A quiet action cluster under a fact line. Always rendered (not hover-gated —
+   the 3.1 #1 lesson), so it reads as available without being loud. */
+.bp-canon-actions { display: flex; gap: 7px; margin-top: 9px; flex-wrap: wrap; }
+
+.bp-canon-act {
+  font-family: var(--bp-sans); font-size: 11px; letter-spacing: .01em;
+  padding: 3px 10px; border-radius: var(--bp-r); cursor: pointer;
+  border: 1px solid var(--bp-paper-line); background: transparent;
+  color: var(--bp-paper-text-dim);
+  transition: color .15s, border-color .15s, background .15s;
+}
+.bp-canon-act:hover:not(:disabled) {
+  color: var(--bp-paper-text); border-color: var(--bp-paper-text-dim);
+}
+.bp-canon-act:disabled { opacity: .45; cursor: default; }
+
+/* Retire (the row affordance) leans red only on hover — a quiet warning that it
+   removes something, without shouting from the resting state. */
+.bp-canon-act-danger:hover:not(:disabled) {
+  color: var(--bp-red); border-color: var(--bp-red-line);
+}
+
+/* Save — the blue pencil, filled: the writer's committing edit. */
+.bp-canon-act-primary {
+  background: var(--bp-blue); border-color: var(--bp-blue); color: #fff;
+}
+.bp-canon-act-primary:hover:not(:disabled) {
+  background: var(--bp-blue-ink); border-color: var(--bp-blue-ink);
+}
+
+/* Retire — the committed destructive act, solid red so it carries gravity
+   (the word "Retire" + the fill are redundant, never hue-alone). */
+.bp-canon-act-retire {
+  background: var(--bp-red); border-color: var(--bp-red); color: #fff;
+}
+.bp-canon-act-retire:hover:not(:disabled) { filter: brightness(1.06); }
+
+/* Inline edit form + retire confirm: an inset panel that lifts the worked-on row
+   off the page, left-ruled to echo the fact's own rule (blue for an edit in
+   progress, red for a pending retire). */
+.bp-canon-edit, .bp-canon-confirm {
+  margin: 10px 0 2px; padding: 11px 12px; display: flex; flex-direction: column; gap: 9px;
+  background: var(--bp-paper-shade); border-radius: 5px;
+}
+.bp-canon-edit { border-left: 2px solid var(--bp-blue); }
+.bp-canon-confirm { border-left: 2px solid var(--bp-red); }
+
+.bp-canon-input, .bp-canon-select {
+  background: var(--bp-paper-field); border: 1px solid var(--bp-paper-line);
+  color: var(--bp-paper-text); border-radius: 4px; padding: 7px 10px;
+  font-family: var(--bp-sans); font-size: 13px;
+}
+.bp-canon-input { width: 100%; resize: vertical; line-height: 1.5; }
+.bp-canon-input:focus, .bp-canon-select:focus {
+  outline: none; border-color: var(--bp-blue);
+}
+.bp-canon-edit-fields { display: flex; gap: 7px; flex-wrap: wrap; }
+.bp-canon-edit-fields .bp-canon-input { flex: 1 1 12ch; width: auto; }
+.bp-canon-select { flex: none; }
+.bp-canon-scene { width: 8.5em; }
+.bp-canon-edit-actions { display: flex; gap: 7px; }
+
+.bp-canon-confirm-copy {
+  margin: 0; font-family: var(--bp-serif-body); font-size: 13.5px; line-height: 1.55;
+  color: var(--bp-paper-text);
+}
+.bp-canon-confirm-copy q { font-style: italic; color: var(--bp-paper-text-dim); }
+
+/* A row's sanitized server error — legible red on paper, never a raw status. */
+.bp-canon-rowerror {
+  margin: 8px 0 0; font-size: 11.5px; line-height: 1.5; color: var(--bp-red);
+}
+
+/* Header carries the add affordance to the right of the title. */
+.bp-canon-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.bp-canon-head-main { min-width: 0; }
+.bp-canon-add-btn { flex: none; margin-top: 6px; }
+
+/* The add-a-fact form: same paper fields as the edit form, blue-ruled, set off
+   from the book below it. */
+.bp-canon-add {
+  margin: 0 0 30px; padding: 13px 14px; display: flex; flex-direction: column; gap: 9px;
+  background: var(--bp-paper-shade); border-radius: 5px; border-left: 2px solid var(--bp-blue);
+}
+
+/* The empty-state CTA sits under the two lines of copy. */
+.bp-galley-empty .bp-canon-act-primary { margin-top: 18px; }
+
+/* ---- The Outline tab (GW3.8 — BlockNote free-form outliner) --------------
+   A writer's planning notebook on cream paper: WorkFlowy-style nested bullets
+   with a trailing per-line status chip. BlockNote (ProseMirror) supplies the
+   nesting / drag / collapse tree; the rules below strip its default chrome down
+   to the paper/ink register and dress the custom `outlineItem` block. */
+
+.bp-outline-head { margin-bottom: 18px; }
+
+/* The autosave whisper — right-aligned, quiet; empty ('idle') collapses away. */
+.gw-outline-savestate {
+  min-height: 16px; margin: -6px 0 8px; text-align: right;
+  font-family: var(--bp-sans); font-size: 11px; letter-spacing: .02em;
+  color: var(--bp-paper-text-dim); font-style: italic;
+}
+
+/* --- BlockNote container, de-chromed onto paper --- */
+.bp-outline-doc .bn-container,
+.bp-outline-doc .bn-editor {
+  background: transparent; color: var(--bp-paper-text);
+  font-family: var(--bp-serif-body); --bn-colors-editor-background: transparent;
+}
+.bp-outline-doc .bn-editor { padding-inline: 0; }
+/* BlockNote's own block padding is tightened; our row owns the rhythm. */
+.bp-outline-doc .bn-block-content { padding: 1px 0; }
+/* Keep the drag handle / side menu quiet until a row is approached. */
+.bp-outline-doc .bn-block-outer { --bn-colors-side-menu: var(--bp-paper-text-dim); }
+
+/* --- one outline line --- */
+.gw-outline-item {
+  display: flex; align-items: baseline; gap: 8px;
+  padding: 2px 6px 2px 0; border-radius: 5px; position: relative;
+}
+.gw-outline-item:hover { background: color-mix(in srgb, var(--bp-blue) 4%, transparent); }
+
+.gw-outline-gutter {
+  flex: none; display: inline-flex; align-items: center; gap: 2px;
+  align-self: flex-start; margin-top: .35em; user-select: none;
+}
+
+/* collapse triangle — only rendered when the line has children; rotates closed.
+   Sized ~2x (UAT #1) so it's an easy target next to 15px body text. */
+.gw-outline-collapse {
+  width: 24px; height: 24px; display: inline-flex; align-items: center; justify-content: center;
+  background: none; border: none; padding: 0; cursor: pointer; color: var(--bp-paper-text-dim);
+}
+.gw-outline-collapse:hover { color: var(--bp-paper-text); }
+.gw-outline-collapse:focus-visible { outline: 2px solid var(--bp-blue); outline-offset: 1px; border-radius: 4px; }
+.gw-outline-collapse-glyph { font-size: 22px; line-height: 1; transition: transform .15s ease; }
+.gw-outline-item[data-collapsed="true"] .gw-outline-collapse-glyph { transform: rotate(-90deg); }
+.gw-outline-collapse-spacer { display: inline-block; width: 24px; height: 24px; }
+
+/* hierarchical line number (UAT #2) — replaces the WorkFlowy bullet. Tabular
+   figures + right-align so 1 / 1.1 / 1.2.1 stack cleanly against the text. */
+.gw-outline-number {
+  flex: none; align-self: flex-start; margin-top: .18em;
+  font-family: var(--bp-mono); font-size: 11.5px; line-height: 1.4;
+  color: var(--bp-paper-text-dim); min-width: 1.6em; text-align: right;
+  font-variant-numeric: tabular-nums; user-select: none; white-space: nowrap;
+}
+/* a collapsed parent's number earns a touch of ink so the fold reads at a glance */
+.gw-outline-item[data-collapsed="true"] .gw-outline-number {
+  color: var(--bp-paper-text); font-weight: 600;
+}
+
+/* the editable line — the quotable surface (serif body, generous leading) */
+.gw-outline-text {
+  flex: 1 1 auto; min-width: 0; user-select: text;
+  font-family: var(--bp-serif-body); font-size: 15px; line-height: 1.55;
+  color: var(--bp-paper-text); outline: none;
+}
+.gw-outline-text:empty::before {
+  content: "New line"; color: color-mix(in srgb, var(--bp-paper-text-dim) 65%, transparent); font-style: italic;
+}
+
+/* --- the trailing status chip (New / Draft / Completed) ---
+   The LABEL carries the meaning (aria + visible word); colour is redundant
+   reinforcement in the Okabe-Ito palette, so the chip is colourblind-safe. */
+.gw-outline-chip {
+  flex: none; align-self: center; cursor: pointer;
+  font-family: var(--bp-sans); font-size: 10px; font-weight: 600;
+  letter-spacing: .05em; text-transform: uppercase;
+  padding: 2px 8px; border-radius: 999px; line-height: 1.4;
+  border: 1px solid var(--bp-paper-line); background: transparent;
+  color: var(--bp-paper-text-dim);
+  opacity: .55; transition: opacity .15s, color .15s, border-color .15s, background .15s;
+}
+.gw-outline-item:hover .gw-outline-chip,
+.gw-outline-chip:focus-visible { opacity: 1; }
+.gw-outline-chip:focus-visible { outline: 2px solid var(--bp-blue); outline-offset: 2px; }
+/* 'new' stays the quiet default (hollow); draft/done earn their ink and full opacity. */
+.gw-outline-item[data-status="draft"] .gw-outline-chip {
+  opacity: 1; color: #7a5300; border-color: #e69f00;
+  background: color-mix(in srgb, #e69f00 16%, transparent);
+}
+.gw-outline-item[data-status="done"] .gw-outline-chip {
+  opacity: 1; color: #005c43; border-color: #009e73;
+  background: color-mix(in srgb, #009e73 16%, transparent);
+}
+
+/* --- trailing trash icon (UAT #5) — delete a line without the drag menu.
+   Quiet until the row is hovered/focused; earns red only on its own hover. */
+.gw-outline-delete {
+  flex: none; align-self: center; cursor: pointer; padding: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 22px; height: 22px; border-radius: 5px;
+  background: none; border: none; color: var(--bp-paper-text-dim);
+  opacity: 0; transition: opacity .15s, color .15s, background .15s;
+}
+.gw-outline-item:hover .gw-outline-delete,
+.gw-outline-delete:focus-visible { opacity: .7; }
+.gw-outline-delete:hover,
+.gw-outline-delete-armed {
+  opacity: 1; color: #b3261e;
+  background: color-mix(in srgb, #b3261e 10%, transparent);
+}
+/* Armed (a line with children awaiting a confirming second click) reads hotter. */
+.gw-outline-delete-armed {
+  background: color-mix(in srgb, #b3261e 20%, transparent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, #b3261e 55%, transparent);
+}
+.gw-outline-delete:focus-visible { outline: 2px solid var(--bp-blue); outline-offset: 1px; }
+
+/* --- drag drop-indicator (UAT #6) — BlockNote rides ProseMirror's dropCursor;
+   its 1px default is invisible on paper. Make it the visible blue-ink line. */
+.bp-outline-doc .prosemirror-dropcursor-block,
+.bp-outline-doc .prosemirror-dropcursor-inline {
+  background-color: var(--bp-blue-ink) !important;
+  box-shadow: 0 0 0 1px var(--bp-blue-ink); border-radius: 2px;
+}
+
+/* --- collapse: hide a collapsed line's descendant group ---
+   Verified DOM (outlineDom.test): a line's own content is a `.bn-block`'s direct
+   `.react-renderer` child; that same `.bn-block` also holds the line's children in
+   a direct `.bn-block-group`. A child line lives INSIDE that group (under its own
+   `.react-renderer`), so `> .react-renderer .gw-outline-item[data-collapsed]`
+   matches only the block's OWN line — never a descendant's — and we hide that
+   block's `> .bn-block-group`. */
+.bp-outline-doc .bn-block:has(
+  > .react-renderer .gw-outline-item[data-collapsed="true"]
+) > .bn-block-group {
+  display: none;
+}
+
+
+/* The non-blocking "similar to" note after a create — quiet gold, dismissible,
+   never a gate (the writer's fact already landed). */
+.bp-canon-dupe {
+  display: flex; align-items: flex-start; gap: 10px; margin: 0 0 26px;
+  padding: 9px 12px; font-size: 12px; line-height: 1.5;
+  color: var(--bp-amber); background: rgba(176, 127, 46, .07);
+  border-left: 2px solid rgba(176, 127, 46, .5); border-radius: 4px;
+}
+.bp-canon-dupe-body { flex: 1; font-style: italic; }
+.bp-canon-dupe-body b { font-style: normal; color: var(--bp-gold-deep); }
+.bp-canon-dupe-x {
+  flex: none; border: none; background: none; cursor: pointer; padding: 0 2px;
+  font-size: 15px; line-height: 1; color: var(--bp-paper-text-dim);
+}
+.bp-canon-dupe-x:hover { color: var(--bp-paper-text); }
+
+/* ---- continuity report, on paper ---- */
+.bp-continuity-doc-section { margin: 22px 0; }
+.bp-continuity-doc-label {
+  font-family: var(--bp-mono); font-size: 10px; letter-spacing: .2em;
+  text-transform: uppercase; margin-bottom: 10px;
+}
+.bp-continuity-doc-label-repair { color: var(--bp-teal); }
+.bp-continuity-doc-label-open { color: var(--bp-red); }
+.bp-continuity-doc-label-call { color: var(--bp-amber); }
+.bp-continuity-doc .bp-continuity-list {
+  list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px;
+}
+.bp-continuity-doc .bp-continuity-fact {
+  font-family: var(--bp-serif-body); font-size: 15.5px; line-height: 1.58;
+  color: var(--bp-paper-text); padding: 4px 0 6px 16px;
+  border-left: 2px solid var(--bp-paper-line);
+}
+.bp-continuity-doc .bp-continuity-fact-repair { border-left-color: var(--bp-teal); }
+.bp-continuity-doc .bp-continuity-note { color: var(--bp-paper-text); }
+.bp-continuity-doc .bp-continuity-quote {
+  display: block; font-family: var(--bp-mono); font-size: 11px;
+  color: var(--bp-paper-text-dim); margin-top: 4px; font-style: normal;
+}
+.bp-continuity-doc .bp-continuity-clean {
+  font-family: var(--bp-serif-body); font-size: 15px; color: var(--bp-teal);
+  margin: 0 0 8px;
+}
+
+/* The concept's editable-on-paper CSS (the textarea grid, its AI tint, and the
+   per-block commit-row/committed states) is retired in GW3.3 — the concept is now
+   a TipTap DocEditor sharing the manuscript's `.bp-editor` styling, and its
+   commit-section control is a floating selection verb (no per-block chrome). */
+
+.bp-paper {
+  max-width: 720px; margin: 0 auto; background: var(--bp-paper); color: var(--bp-paper-text);
+  border-radius: 2px; box-shadow: var(--bp-shadow-paper);
+  padding: 68px 82px 88px; position: relative;
+}
+.bp-paper::before {
+  content: ""; position: absolute; inset: 0 auto 0 54px; width: 1px;
+  background: rgba(212, 85, 58, .18);
+}
+.bp-ms-head { margin-bottom: 40px; }
+.bp-ms-head .bp-kicker {
+  font-family: var(--bp-mono); font-size: 10px; letter-spacing: .22em;
+  text-transform: uppercase; color: var(--bp-paper-text-dim);
+}
+/* explicit color: the legacy index.css h1–h6 rule sets slate-900 and would
+   otherwise beat inheritance from .bp-paper */
+.bp-ms-head h1 { font-family: var(--bp-serif-display); font-weight: 400; font-size: 40px; margin: 8px 0 0; color: var(--bp-paper-text); }
+
+/* GW 3.8 PR2 — inline story rename in the top-bar breadcrumb (reachable from every
+   galley tab). The pencil rides just after the title, quiet until the breadcrumb is
+   hovered; the editor is an underlined field in the SAME face/size as the crumb so
+   the title never jumps between read and edit. */
+.bp-edit-title { display: inline-flex; align-items: baseline; gap: 6px; }
+.bp-edit-title > b { font-weight: 600; }
+.bp-edit-title-btn {
+  flex: none; align-self: center; background: none; border: none; cursor: pointer;
+  font-size: 12px; line-height: 1; color: var(--bp-paper); opacity: 0;
+  padding: 2px 3px; border-radius: 4px;
+  transition: opacity .15s, color .15s, background .15s;
+}
+.bp-crumb:hover .bp-edit-title-btn,
+.bp-edit-title-btn:focus-visible { opacity: .75; }
+.bp-edit-title-btn:hover { opacity: 1; background: rgba(255, 255, 255, .12); }
+.bp-edit-title-btn:focus-visible { outline: 2px solid var(--bp-blue); outline-offset: 1px; }
+.bp-edit-title-input {
+  font: inherit; font-weight: 600; color: var(--bp-paper);
+  background: rgba(255, 255, 255, .1); border: none;
+  border-bottom: 1.5px solid var(--bp-blue); border-radius: 3px 3px 0 0;
+  padding: 1px 5px; max-width: 42ch;
+}
+.bp-edit-title-input:focus { outline: none; }
+.bp-edit-title-input:disabled { opacity: .6; }
+.bp-edit-title-error {
+  font-family: var(--bp-sans); font-size: 11.5px; font-weight: 400;
+  color: #ffb4a8; margin-left: 8px;
+}
+.bp-ms-head .bp-byline {
+  font-family: var(--bp-serif-body); font-style: italic; color: var(--bp-paper-text-dim);
+  margin-top: 6px; font-size: 15px;
+}
+
+/* footer strip under the manuscript */
+.bp-ms-foot {
+  flex: none; height: 40px; border-top: 1px solid var(--bp-ink-line);
+  display: flex; align-items: center; gap: 18px; padding: 0 20px;
+  font-family: var(--bp-mono); font-size: 11px; color: var(--bp-ink-text-faint);
+  background: var(--bp-ink-0);
+}
+.bp-ms-foot .bp-legend { display: flex; gap: 14px; flex-wrap: wrap; }
+.bp-ms-foot .bp-legend span { display: inline-flex; align-items: center; gap: 5px; }
+.bp-ms-foot .bp-legend i { width: 9px; height: 9px; border-radius: 2px; display: inline-block; }
+
+/* citation MISS — a quiet, dismissible notice when a jumped-to fragment isn't in
+   the current draft/letter (a cut block, a stale review's letter-pid). Meaning
+   rides on the ⚑ glyph + the text, never hue alone (the writer is CVD). */
+.bp-cite-miss {
+  flex: none; display: flex; align-items: center; gap: 9px;
+  margin: 0 20px 8px; padding: 8px 12px; border-radius: var(--bp-r);
+  border: 1px solid var(--bp-ink-line); border-left: 3px solid var(--bp-amber);
+  background: var(--bp-ink-1);
+  font-family: var(--bp-mono); font-size: 11.5px; color: var(--bp-ink-text-dim);
+}
+.bp-cite-miss-mark { flex: none; color: var(--bp-amber); font-size: 12px; }
+.bp-cite-miss-text { min-width: 0; flex: 1; }
+.bp-cite-miss-close {
+  flex: none; border: none; background: none; cursor: pointer;
+  color: var(--bp-ink-text-faint); font-size: 15px; line-height: 1; padding: 0 2px;
+}
+.bp-cite-miss-close:hover { color: var(--bp-ink-text); }
+
+/* "Pull facts" (GW3 P6 #1) acknowledgement / error — a quiet, dismissible notice
+   near the galley. Modeled on .bp-cite-miss; meaning rides on the glyph + a TEXT
+   tone label + copy, never hue alone (the writer is CVD). The tone only tints the
+   accent, so an error still reads as an error without colour. */
+.bp-pull-notice {
+  flex: none; display: flex; align-items: center; gap: 9px;
+  margin: 0 20px 8px; padding: 8px 12px; border-radius: var(--bp-r);
+  border: 1px solid var(--bp-ink-line); border-left: 3px solid var(--bp-teal);
+  background: var(--bp-ink-1);
+  font-family: var(--bp-mono); font-size: 11.5px; color: var(--bp-ink-text-dim);
+}
+.bp-pull-notice-error { border-left-color: var(--bp-red); }
+.bp-pull-notice-mark { flex: none; color: var(--bp-teal); font-size: 12px; }
+.bp-pull-notice-error .bp-pull-notice-mark { color: var(--bp-red); }
+.bp-pull-notice-label {
+  flex: none; text-transform: uppercase; letter-spacing: 0.04em;
+  font-size: 10px; color: var(--bp-ink-text-faint);
+}
+.bp-pull-notice-text { min-width: 0; flex: 1; }
+.bp-pull-notice-close {
+  flex: none; border: none; background: none; cursor: pointer;
+  color: var(--bp-ink-text-faint); font-size: 15px; line-height: 1; padding: 0 2px;
+}
+.bp-pull-notice-close:hover { color: var(--bp-ink-text); }
+
+/* galley footer — a clicked anchor's honest, visible response (severity + note). */
+.bp-foot-note { display: inline-flex; align-items: center; gap: 9px; min-width: 0; }
+.bp-foot-note > :not(.bp-foot-sev):not(.bp-foot-clear) {
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.bp-foot-sev {
+  flex: none; font-family: var(--bp-mono); font-size: 9px; letter-spacing: .12em;
+  text-transform: uppercase; padding: 2px 7px; border-radius: 99px;
+  border: 1px solid currentColor;
+}
+.bp-foot-sev-must { color: var(--bp-red); }
+.bp-foot-sev-should { color: var(--bp-amber-soft); }
+.bp-foot-sev-could { color: var(--bp-ink-text-dim); }
+.bp-foot-sev-strength { color: var(--bp-teal-soft); }
+.bp-foot-clear {
+  flex: none; color: var(--bp-ink-text-faint); font-size: 14px; line-height: 1;
+  padding: 0 2px; background: none; border: none; cursor: pointer;
+}
+.bp-foot-clear:hover { color: var(--bp-ink-text); }
+
+/* ---------- the table (right pane) ---------- */
+/* Task 7 fills the body with the live transcript + composer. The transcript is
+   a SCRIPT TRANSCRIPT — an ink-rule per speaker, a small-caps slug, serif prose
+   — not chat bubbles. Ported from the prototype's `.table` / `.thread` / `.msg`
+   / `.composer` rules onto the desk's `--bp-*` tokens. */
+.bp-table {
+  flex: 1; min-width: 0; display: flex; flex-direction: column;
+  background: linear-gradient(var(--bp-ink-1), var(--bp-ink-0));
+}
+.bp-table-head {
+  flex: none; padding: 16px 26px 14px; border-bottom: 1px solid var(--bp-ink-line);
+  display: flex; align-items: baseline; justify-content: space-between;
+}
+.bp-table-head h2 {
+  font-family: var(--bp-serif-display); font-weight: 400; font-size: 22px;
+  color: var(--bp-paper); margin: 0; letter-spacing: .01em;
+}
+
+/* The pane fills the aside under the head: a scrolling thread over a pinned
+   composer. */
+.bp-table-pane { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.bp-thread { flex: 1; overflow-y: auto; min-height: 0; padding: 24px 26px 12px; }
+.bp-thread-inner { max-width: 600px; margin: 0 auto; }
+
+/* transcript line — the core "table read" unit */
+.bp-msg {
+  position: relative; padding: 2px 0 4px 18px; margin-bottom: 22px;
+  border-left: 2px solid var(--bp-ink-line); animation: bp-linein .3s ease;
+}
+@keyframes bp-linein { from { opacity: 0; transform: translateY(5px); } }
+@media (prefers-reduced-motion: reduce) { .bp-msg { animation: none; } }
+/* the three inks — author (bone) · editor (vermillion) · writer (blue) */
+.bp-msg-you { border-left-color: rgba(217, 213, 201, .5); }
+.bp-msg-editor { border-left-color: var(--bp-red-line); }
+.bp-msg-writer { border-left-color: rgba(58, 102, 196, .55); }
+.bp-msg-system { border-left-color: var(--bp-ink-line); }
+.bp-msg-slug {
+  display: flex; align-items: center; gap: 4px; margin-bottom: 6px;
+  font-family: var(--bp-mono); font-size: 9.5px; letter-spacing: .18em; text-transform: uppercase;
+}
+.bp-msg-you .bp-msg-slug { color: var(--bp-ink-text); }
+.bp-msg-editor .bp-msg-slug { color: var(--bp-red-soft); }
+.bp-msg-writer .bp-msg-slug { color: var(--bp-blue-ink); }
+.bp-msg-system .bp-msg-slug { color: var(--bp-ink-text-faint); }
+.bp-msg-role { opacity: .55; letter-spacing: .14em; }
+.bp-msg-body {
+  font-family: var(--bp-serif-body); font-size: 16.5px; line-height: 1.72;
+  color: var(--bp-ink-text); white-space: pre-wrap; overflow-wrap: anywhere;
+}
+.bp-msg-you .bp-msg-body { font-style: italic; color: #cfcabb; }
+
+/* dismiss affordance (Phase 5, DM1) — a chat leg / letter marked "not useful".
+   The dismissed state reads from the text tag + muted opacity, never hue alone. */
+.bp-msg-foot { margin-top: 8px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.bp-msg--dismissed { opacity: .55; }
+.bp-slip--dismissed { opacity: .55; }
+.bp-turn-dismissed {
+  font-family: var(--bp-mono); font-size: 10px; letter-spacing: .04em;
+  color: var(--bp-ink-text-faint); text-transform: uppercase;
+}
+.bp-turn-dismiss-btn,
+.bp-turn-dismiss-confirm,
+.bp-turn-dismiss-cancel {
+  font-family: var(--bp-mono); font-size: 10.5px; cursor: pointer;
+  padding: 2px 9px; border-radius: 4px; border: 1px solid var(--bp-ink-line);
+  background: transparent; color: var(--bp-ink-text-dim); transition: all .12s ease;
+}
+.bp-turn-dismiss-btn:hover,
+.bp-turn-dismiss-cancel:hover { color: var(--bp-ink-text); border-color: var(--bp-ink-text-faint); }
+.bp-turn-dismiss-confirm { color: var(--bp-red); border-color: var(--bp-red); }
+.bp-turn-dismiss-form { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.bp-turn-dismiss-reason {
+  font-family: var(--bp-sans); font-size: 12px; padding: 3px 8px;
+  border: 1px solid var(--bp-ink-line); border-radius: 4px;
+  background: var(--bp-ink-0); color: var(--bp-ink-text); min-width: 180px;
+}
+.bp-turn-dismiss-error {
+  font-family: var(--bp-mono); font-size: 10px; color: var(--bp-red);
+}
+
+/* citation references under an author turn — PASSIVE (gotoCite is Phase 2) */
+.bp-msg-cites { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 9px; }
+.bp-cite {
+  font-family: var(--bp-mono); font-size: 9.5px; letter-spacing: .03em; color: var(--bp-gold);
+  border: 1px solid rgba(201, 162, 75, .4); padding: 3px 9px; border-radius: 99px;
+  max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.bp-cite::before { content: "⤷ "; opacity: .6; }
+
+/* ---- Phase 2: streaming caret + interactive citation chips ---- */
+
+/* The handwriting nib arriving at a streaming row's text tail. Shape (a thin,
+   slightly slanted bar) + blink + tail position carry "in progress"; it inherits
+   currentColor, so it adds NO hue signal (the writer is red-green colourblind). */
+.bp-caret {
+  display: inline-block; width: 2px; height: 1.05em; margin-left: 2px;
+  vertical-align: text-bottom; background: currentColor; border-radius: 1px;
+  transform: skewX(-12deg); transform-origin: bottom;
+  animation: bp-caret-blink 1s steps(1, end) infinite;
+}
+@keyframes bp-caret-blink { 0%, 55% { opacity: .95; } 56%, 100% { opacity: .12; } }
+@media (prefers-reduced-motion: reduce) { .bp-caret { animation: none; opacity: .8; } }
+
+/* The redundant word-label cue in a streaming row's slug (never hue alone). */
+.bp-msg-writing {
+  margin-left: 6px; font-family: var(--bp-mono); font-size: 8.5px; letter-spacing: .14em;
+  text-transform: uppercase; color: var(--bp-ink-text-faint); opacity: .85;
+}
+.bp-msg-writing::before { content: "✍ "; font-family: var(--bp-serif-body); font-style: italic; }
+
+/* Interactive citation chips (AI turns) — a real button that jumps the galley.
+   The ⤷ jump glyph + the doc label + button affordances (hover/focus/cursor)
+   carry the "clickable, goes somewhere" meaning; gold is decoration only. */
+.bp-msg-citations { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 9px; }
+.bp-cite-chip {
+  display: inline-flex; align-items: center; gap: 4px;
+  font-family: var(--bp-mono); font-size: 9.5px; letter-spacing: .03em;
+  color: var(--bp-gold); background: transparent; cursor: pointer;
+  border: 1px solid rgba(201, 162, 75, .4); padding: 3px 9px; border-radius: 99px;
+  max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  transition: background .14s, border-color .14s, color .14s;
+}
+.bp-cite-chip::before { content: "⤷"; opacity: .7; }
+.bp-cite-chip:hover { background: rgba(201, 162, 75, .12); border-color: var(--bp-gold); }
+.bp-cite-chip:focus-visible { outline: 2px solid var(--bp-gold); outline-offset: 1px; }
+
+/* Citation flash — the jumped-to fragment pulses. A LIGHTNESS + outline-ring
+   pulse (blue-ink), never a red/green fill: meaning rides on motion + a ring,
+   colour-blind safe. Applied globally (manuscript blocks + galley pids). */
+.bp-cite-flash { animation: bp-cite-flash 1.1s ease; border-radius: 3px; }
+@keyframes bp-cite-flash {
+  0% { background-color: transparent; box-shadow: 0 0 0 0 rgba(126, 159, 232, 0); }
+  18% { background-color: rgba(126, 159, 232, .22); box-shadow: 0 0 0 3px rgba(126, 159, 232, .55); }
+  100% { background-color: transparent; box-shadow: 0 0 0 0 rgba(126, 159, 232, 0); }
+}
+@media (prefers-reduced-motion: reduce) { .bp-cite-flash { animation: none; } }
+
+/* In-thread error slip — an honest, recoverable failure with Retry / Refresh. */
+.bp-table-slip {
+  display: flex; gap: 10px; align-items: flex-start; max-width: 560px;
+  margin: 4px 0 22px; padding: 12px 14px;
+  border: 1px solid rgba(212, 85, 58, .3); border-left: 3px solid var(--bp-red);
+  border-radius: var(--bp-r); background: var(--bp-red-wash);
+}
+.bp-table-slip-mark {
+  flex: none; width: 18px; height: 18px; border-radius: 50%;
+  display: inline-flex; align-items: center; justify-content: center;
+  font-family: var(--bp-mono); font-size: 11px; color: var(--bp-red-soft);
+  border: 1px solid var(--bp-red-line);
+}
+.bp-table-slip-body { min-width: 0; }
+.bp-table-slip-lead {
+  font-family: var(--bp-serif-body); font-size: 14px; color: var(--bp-ink-text-dim); margin: 0 0 3px;
+}
+.bp-table-slip-detail { font-size: 12px; color: var(--bp-ink-text-faint); margin: 0 0 9px; line-height: 1.5; }
+.bp-table-slip .bp-table-retry { padding: 5px 12px; }
+
+/* ============================================================
+   Phase 3 — paper slips (cards passed across the table).
+   A slip is PAPER on the dark desk: a proposal/append/fact/anchor the room
+   hands the author for a single decision. Ported from prototype-chat `.slip`,
+   bound to the --bp-* tokens (no raw prototype hex). CVD discipline: every
+   state cue carries a text label + glyph + border-STYLE, never hue alone.
+   ============================================================ */
+.bp-slip {
+  background: var(--bp-paper); color: var(--bp-paper-text);
+  border-radius: 3px; margin: 0 0 22px; max-width: 560px; overflow: hidden;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, .5) inset,
+    0 20px 44px -22px rgba(0, 0, 0, .7), 0 4px 12px -6px rgba(0, 0, 0, .5);
+  animation: bp-slipin .34s cubic-bezier(.2, .7, .3, 1);
+}
+@keyframes bp-slipin { from { opacity: 0; transform: translateY(10px) rotate(-.4deg); } }
+@media (prefers-reduced-motion: reduce) { .bp-slip { animation: none; } }
+
+.bp-slip-head {
+  display: flex; align-items: center; gap: 8px; padding: 11px 16px;
+  border-bottom: 1px solid var(--bp-paper-line);
+  font-family: var(--bp-mono); font-size: 9.5px; letter-spacing: .14em; text-transform: uppercase;
+}
+.bp-slip-tag { color: var(--bp-blue); font-weight: 600; }
+.bp-slip-head--red .bp-slip-tag { color: var(--bp-red); }
+.bp-slip-head--warn { border-bottom-color: var(--bp-red-line); }
+.bp-slip-head--warn .bp-slip-tag { color: var(--bp-red); }
+.bp-slip-sub { color: var(--bp-paper-text-dim); margin-left: auto; letter-spacing: .06em; text-transform: none; }
+
+/* screen-reader-only utility: present to assistive tech, invisible on screen */
+.bp-visually-hidden {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+}
+
+/* diff body — the word-level before/after (del struck, ins blue-pencil) */
+.bp-slip-diff {
+  padding: 14px 16px; font-family: var(--bp-serif-body); font-size: 15.5px; line-height: 1.62;
+  color: var(--bp-paper-text); white-space: pre-wrap; overflow-wrap: anywhere;
+}
+.bp-slip-diff del {
+  text-decoration: line-through; text-decoration-color: var(--bp-red);
+  text-decoration-thickness: 1.5px; color: var(--bp-paper-strike);
+}
+.bp-slip-diff ins {
+  text-decoration: none; background: var(--bp-blue-wash);
+  box-shadow: -2px 0 0 var(--bp-blue); padding: 1px 3px; border-radius: 1px;
+}
+.bp-slip-append p { margin-bottom: .7em; }
+.bp-slip-append p:last-child { margin-bottom: 0; }
+.bp-slip-canon { font-size: 15px; }
+
+/* actions row — accept/revise/decline (or approve/reject) */
+.bp-slip-actions { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 16px 14px; }
+.bp-slip-btn {
+  font-family: var(--bp-sans); font-size: 12px; font-weight: 600; letter-spacing: .02em;
+  padding: 6px 14px; border-radius: var(--bp-r); border: 1px solid var(--bp-paper-line);
+  color: var(--bp-paper-text-dim); background: transparent; cursor: pointer; transition: .14s;
+}
+.bp-slip-btn:hover:not(:disabled) { border-color: var(--bp-paper-text-dim); color: var(--bp-paper-text); }
+.bp-slip-btn:focus-visible { outline: 2px solid var(--bp-blue); outline-offset: 1px; }
+.bp-slip-btn:disabled { opacity: .5; cursor: default; }
+.bp-slip-btn--primary { background: var(--bp-paper-text); color: var(--bp-paper); border-color: var(--bp-paper-text); }
+.bp-slip-btn--primary:hover:not(:disabled) { filter: brightness(1.25); color: var(--bp-paper); }
+
+/* the single-decision note + inline error */
+.bp-slip-note {
+  padding: 0 16px 12px; font-family: var(--bp-sans); font-size: 11.5px; line-height: 1.5;
+  color: var(--bp-paper-text-dim); font-style: italic;
+}
+.bp-slip-error {
+  padding: 0 16px 12px; font-family: var(--bp-sans); font-size: 12px; color: var(--bp-red);
+}
+
+/* revise input — a small feedback field to send the slip back */
+.bp-slip-revise { padding: 4px 16px 6px; }
+.bp-slip-revise-input {
+  width: 100%; resize: vertical; min-height: 44px; box-sizing: border-box;
+  background: var(--bp-paper-field); color: var(--bp-paper-text);
+  border: 1px solid var(--bp-paper-line); border-radius: var(--bp-r);
+  padding: 8px 10px; font-family: var(--bp-serif-body); font-size: 14px; line-height: 1.5;
+}
+.bp-slip-revise-input:focus { outline: none; border-color: var(--bp-blue); }
+.bp-slip-revise-input::placeholder { color: var(--bp-paper-text-dim); font-style: italic; }
+.bp-slip-revise .bp-slip-actions { padding: 8px 0 6px; }
+
+/* stale — "the text has moved" */
+.bp-slip-stale-note {
+  padding: 12px 16px; font-family: var(--bp-serif-body); font-size: 14px; line-height: 1.55;
+  color: var(--bp-paper-text);
+}
+
+/* continuity slip — the canon-crosscheck result (GW 3.4). A paper slip on the
+   dark desk, rendered straight from the turn payload. It reuses the galley
+   ContinuityDoc's paper-scoped label/fact/quote/clean styles by carrying the
+   `bp-continuity-doc` class on its body, so the two reads can't drift. The
+   section meaning is the WORD label (Conflicts / Your call); hue is redundant. */
+.bp-slip-continuity-body { padding: 6px 16px 10px; }
+.bp-slip-continuity-checked {
+  font-family: var(--bp-serif-body); font-size: 14px; line-height: 1.5;
+  color: var(--bp-paper-text); margin: 8px 0 2px;
+}
+.bp-slip-continuity-checked-label {
+  font-family: var(--bp-mono); font-size: 9.5px; letter-spacing: .12em; text-transform: uppercase;
+  color: var(--bp-paper-text-dim); margin-right: 6px;
+}
+.bp-slip-continuity-skip {
+  font-family: var(--bp-serif-body); font-size: 14px; line-height: 1.55; font-style: italic;
+  color: var(--bp-paper-text-dim); margin: 8px 0 4px;
+}
+/* the canon line as a jump-to-the-book button: reads like the quiet quote line,
+   but underlines on hover to signal it's actionable (never a decision). */
+.bp-continuity-quote-btn {
+  display: block; text-align: left; background: none; border: 0; padding: 0; cursor: pointer;
+  font: inherit; color: inherit;
+}
+.bp-continuity-doc .bp-continuity-quote-btn:hover { text-decoration: underline; }
+
+/* letter slip — the editor's-letter delivery card (Task 7). A paper slip on the
+   dark desk: the hook in italic serif, a plan count, then an expandable
+   scores + plan section. Severity rides on a WORD label + a marker hue (CVD). */
+.bp-slip--letter .bp-slip-letter-note {
+  padding: 12px 16px; font-family: var(--bp-serif-body); font-style: italic; font-size: 14px;
+  color: var(--bp-paper-text-dim);
+}
+.bp-ls-loading { display: flex; align-items: center; gap: 6px; padding: 14px 16px; height: 22px; }
+.bp-ls-error { padding: 12px 16px 4px; }
+.bp-ls-error-lead {
+  font-family: var(--bp-serif-body); font-size: 14px; color: var(--bp-paper-text); margin: 0 0 4px;
+}
+.bp-ls-open {
+  padding: 14px 16px; font-family: var(--bp-serif-body); font-size: 15px; line-height: 1.62;
+  color: var(--bp-paper-text);
+}
+.bp-ls-hook { font-style: italic; }
+.bp-ls-count { color: var(--bp-paper-text-dim); font-style: normal; }
+.bp-ls-count b { color: var(--bp-red); }
+/* payload-first severity counts — the WORD label carries the meaning (CVD-safe);
+   the token hue only reinforces it. */
+.bp-ls-sev { font-style: normal; }
+.bp-ls-sev--must { color: var(--bp-red); }
+.bp-ls-sev--should { color: var(--bp-amber); }
+.bp-ls-sev--could { color: var(--bp-paper-text-dim); }
+.bp-ls-sev--strength { color: var(--bp-teal); }
+.bp-ls-read {
+  display: inline; margin-left: 8px; font-family: var(--bp-mono); font-style: normal;
+  font-size: 10px; letter-spacing: .08em; color: var(--bp-blue); background: transparent;
+  border: none; padding: 0; cursor: pointer; white-space: nowrap;
+}
+.bp-ls-read:hover { text-decoration: underline; }
+.bp-ls-read:focus-visible { outline: 2px solid var(--bp-blue); outline-offset: 2px; }
+.bp-ls-scores { border-top: 1px solid var(--bp-paper-line); }
+.bp-ls-score {
+  display: flex; align-items: baseline; gap: 12px; padding: 8px 16px;
+  border-bottom: 1px solid var(--bp-paper-line);
+}
+.bp-ls-n { font-family: var(--bp-serif-display); font-size: 22px; color: var(--bp-red); width: 30px; }
+.bp-ls-d { font-family: var(--bp-sans); font-size: 12.5px; font-weight: 500; flex: none; width: 128px; }
+.bp-ls-up { font-family: var(--bp-serif-body); font-size: 12.5px; color: var(--bp-paper-text-dim); flex: 1; }
+.bp-ls-plan { padding: 10px 12px 14px; display: flex; flex-direction: column; gap: 4px; }
+.bp-ls-note {
+  display: flex; align-items: baseline; gap: 8px; text-align: left; width: 100%;
+  padding: 6px 8px; border-radius: 4px; font-family: var(--bp-serif-body); font-size: 13.5px;
+  line-height: 1.45; color: var(--bp-paper-text); background: transparent; border: none; cursor: pointer;
+}
+.bp-ls-note:hover { background: rgba(0, 0, 0, .05); }
+.bp-ls-note:focus-visible { outline: 2px solid var(--bp-blue); outline-offset: -1px; }
+.bp-ls-note-sev {
+  font-family: var(--bp-mono); font-size: 8.5px; letter-spacing: .12em; text-transform: uppercase;
+  flex: none; width: 44px; color: var(--bp-paper-text-dim);
+}
+.bp-ls-note--must .bp-ls-note-sev { color: var(--bp-red); }
+.bp-ls-note--should .bp-ls-note-sev { color: var(--bp-amber); }
+.bp-ls-note--could .bp-ls-note-sev { color: var(--bp-paper-text-dim); }
+.bp-ls-toggle {
+  width: 100%; text-align: left; padding: 10px 16px; font-family: var(--bp-mono); font-size: 10px;
+  letter-spacing: .1em; text-transform: uppercase; color: var(--bp-blue); background: transparent;
+  border: none; border-top: 1px solid var(--bp-paper-line); cursor: pointer;
+}
+.bp-ls-toggle:hover { color: var(--bp-blue-ink); }
+.bp-ls-toggle:focus-visible { outline: 2px solid var(--bp-blue); outline-offset: -2px; }
+
+/* "Ask for a read" — hand the whole draft to the Editor for a full letter. Sits
+   just above the composer; disabled WITH a visible reason while a job runs. */
+.bp-table-askread {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 10px;
+  padding: 6px 14px 0;
+}
+.bp-table-askread-btn {
+  display: inline-flex; align-items: center; gap: 7px;
+  font-family: var(--bp-sans); font-size: 12px; font-weight: 600; letter-spacing: .02em;
+  padding: 6px 14px; border-radius: var(--bp-r); cursor: pointer; transition: .14s;
+  color: var(--bp-red); background: transparent; border: 1px solid var(--bp-red-line);
+}
+.bp-table-askread-btn:hover:not(:disabled) { background: var(--bp-red-wash); border-color: var(--bp-red); }
+.bp-table-askread-btn:focus-visible { outline: 2px solid var(--bp-red); outline-offset: 1px; }
+.bp-table-askread-btn:disabled { opacity: .5; cursor: default; }
+.bp-table-askread-mark { font-family: var(--bp-mono); font-size: 12px; }
+/* Persona segment floats to the right end of the ask-read row (UAT 3). */
+.bp-askread-persona { margin-left: auto; }
+/* Clear-the-chat: a quiet secondary control at the far right of the row, and its
+   two-step confirm card that drops to its own line (GW3.6 slice 3). */
+.bp-table-clear-btn {
+  flex: none; font-family: var(--bp-sans); font-size: 11.5px; letter-spacing: .02em;
+  padding: 6px 11px; border-radius: var(--bp-r); cursor: pointer; transition: .14s;
+  color: var(--bp-ink-text-faint); background: transparent; border: 1px solid var(--bp-ink-line);
+}
+.bp-table-clear-btn:hover:not(:disabled) { color: var(--bp-ink-text); border-color: var(--bp-ink-text-dim); }
+.bp-table-clear-btn:focus-visible { outline: 2px solid var(--bp-blue-ink); outline-offset: 1px; }
+.bp-table-clear-btn:disabled { opacity: .45; cursor: default; }
+.bp-clear-confirm {
+  flex-basis: 100%;
+  display: flex; flex-direction: column; gap: 8px;
+  margin-top: 2px; padding: 10px 12px;
+  background: var(--bp-ink-2); border: 1px solid var(--bp-ink-line); border-radius: var(--bp-r);
+}
+.bp-clear-confirm-lead {
+  margin: 0; font-family: var(--bp-sans); font-size: 12px; line-height: 1.5; color: var(--bp-ink-text-dim);
+}
+.bp-clear-confirm-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.bp-clear-confirm-yes {
+  display: inline-flex; align-items: center;
+  font-family: var(--bp-sans); font-size: 12px; font-weight: 600; letter-spacing: .02em;
+  padding: 5px 12px; border-radius: var(--bp-r); cursor: pointer; transition: .14s;
+  color: var(--bp-red); background: transparent; border: 1px solid var(--bp-red-line);
+}
+.bp-clear-confirm-yes:hover:not(:disabled) { background: var(--bp-red-wash); border-color: var(--bp-red); }
+.bp-clear-confirm-yes:focus-visible { outline: 2px solid var(--bp-red); outline-offset: 1px; }
+.bp-clear-confirm-yes:disabled { opacity: .5; cursor: default; }
+.bp-clear-confirm-no {
+  font-family: var(--bp-sans); font-size: 12px; font-weight: 500;
+  padding: 5px 8px; border: 0; background: transparent; cursor: pointer; transition: .14s;
+  color: var(--bp-ink-text-faint);
+}
+.bp-clear-confirm-no:hover:not(:disabled) { color: var(--bp-ink-text-dim); }
+.bp-clear-confirm-no:focus-visible { outline: 2px solid var(--bp-ink-line); outline-offset: 1px; border-radius: var(--bp-r); }
+.bp-clear-confirm-error {
+  margin: 0; font-family: var(--bp-sans); font-size: 11.5px; color: var(--bp-red);
+}
+/* Reason / error drop to their own line under the button + persona row. */
+.bp-table-askread-reason {
+  flex-basis: 100%;
+  font-family: var(--bp-sans); font-size: 11px; color: var(--bp-ink-text-faint); font-style: italic;
+}
+.bp-table-askread-error {
+  flex-basis: 100%;
+  font-family: var(--bp-sans); font-size: 11.5px; color: var(--bp-red);
+}
+
+/* Task 8 c1 — the empty-manuscript read offer. A calm inline card that drops to
+   its own line under the button (the row wraps): "no manuscript — read the
+   concept?" with a confirm that echoes the read affordance + a quiet Cancel.
+   `bp-read-nothing` is the honest both-empty notice. Meaning rides on the copy
+   and labels, never hue alone. */
+.bp-read-offer {
+  flex-basis: 100%;
+  display: flex; flex-direction: column; gap: 8px;
+  margin-top: 2px; padding: 10px 12px;
+  background: var(--bp-ink-2); border: 1px solid var(--bp-ink-line); border-radius: var(--bp-r);
+}
+.bp-read-offer-lead {
+  margin: 0;
+  font-family: var(--bp-sans); font-size: 12px; line-height: 1.5; color: var(--bp-ink-text-dim);
+}
+.bp-read-offer-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.bp-read-offer-confirm {
+  display: inline-flex; align-items: center;
+  font-family: var(--bp-sans); font-size: 12px; font-weight: 600; letter-spacing: .02em;
+  padding: 5px 12px; border-radius: var(--bp-r); cursor: pointer; transition: .14s;
+  color: var(--bp-red); background: transparent; border: 1px solid var(--bp-red-line);
+}
+.bp-read-offer-confirm:hover { background: var(--bp-red-wash); border-color: var(--bp-red); }
+.bp-read-offer-confirm:focus-visible { outline: 2px solid var(--bp-red); outline-offset: 1px; }
+.bp-read-offer-cancel {
+  font-family: var(--bp-sans); font-size: 12px; font-weight: 500;
+  padding: 5px 8px; border: 0; background: transparent; cursor: pointer; transition: .14s;
+  color: var(--bp-ink-text-faint);
+}
+.bp-read-offer-cancel:hover { color: var(--bp-ink-text-dim); }
+.bp-read-offer-cancel:focus-visible { outline: 2px solid var(--bp-ink-line); outline-offset: 1px; border-radius: var(--bp-r); }
+.bp-read-nothing {
+  flex-basis: 100%; margin: 2px 0 0;
+  font-family: var(--bp-sans); font-size: 11.5px; font-style: italic; color: var(--bp-ink-text-dim);
+}
+
+/* receipt — the collapsed line a decided slip leaves on the dark desk. The
+   left border STYLE + the glyph carry the outcome (never hue alone). */
+.bp-slip-receipt {
+  margin: 0 0 22px; padding: 4px 0 4px 14px;
+  border-left: 2px solid var(--bp-ink-line);
+  font-family: var(--bp-mono); font-size: 10.5px; letter-spacing: .04em; color: var(--bp-ink-text-faint);
+}
+.bp-slip-receipt--applied,
+.bp-slip-receipt--approved { border-left: 3px solid var(--bp-teal); }
+.bp-slip-receipt--declined,
+.bp-slip-receipt--rejected { border-left: 3px dashed var(--bp-red-soft); }
+.bp-slip-receipt--superseded { border-left: 3px dotted var(--bp-blue-ink); }
+.bp-slip-receipt--dismissed { border-left: 3px dotted var(--bp-ink-text-faint); }
+.bp-slip-receipt-line { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.bp-slip-receipt-glyph { font-family: var(--bp-mono); font-size: 11px; color: var(--bp-ink-text-dim); }
+.bp-slip-receipt--applied .bp-slip-receipt-glyph,
+.bp-slip-receipt--approved .bp-slip-receipt-glyph { color: var(--bp-teal-soft); }
+.bp-slip-receipt--declined .bp-slip-receipt-glyph,
+.bp-slip-receipt--rejected .bp-slip-receipt-glyph { color: var(--bp-red-soft); }
+.bp-slip-receipt-text { color: var(--bp-ink-text-dim); }
+.bp-slip-receipt-meta {
+  color: var(--bp-ink-text-faint); font-size: 9px; letter-spacing: .06em; text-transform: uppercase;
+}
+.bp-slip-reopen {
+  font-family: var(--bp-mono); font-size: 9px; letter-spacing: .08em; text-transform: uppercase;
+  color: var(--bp-ink-text-faint); cursor: pointer; margin-left: auto; padding: 1px 6px;
+  border: 1px solid var(--bp-ink-line); border-radius: 3px; background: transparent;
+}
+.bp-slip-reopen:hover { color: var(--bp-paper); border-color: var(--bp-ink-text-faint); }
+.bp-slip-reopen:focus-visible { outline: 2px solid var(--bp-blue-ink); outline-offset: 1px; }
+.bp-slip-receipt .bp-slip--reopened { margin-top: 10px; }
+
+/* the pitch's "taken" receipt — a proposal is on the way (teal = approval/done,
+   solid rule; the glyph + text carry the meaning, hue only reinforces). */
+.bp-slip-receipt--taken { border-left: 3px solid var(--bp-teal); }
+.bp-slip-receipt--taken .bp-slip-receipt-glyph { color: var(--bp-teal-soft); }
+.bp-pitch-viewprop {
+  margin-left: auto; font-family: var(--bp-mono); font-size: 9px; letter-spacing: .08em;
+  text-transform: uppercase; color: var(--bp-blue-ink); background: transparent;
+  border: none; padding: 1px 4px; cursor: pointer;
+}
+.bp-pitch-viewprop:hover { text-decoration: underline; }
+.bp-pitch-viewprop:focus-visible { outline: 2px solid var(--bp-blue-ink); outline-offset: 1px; }
+
+/* ============================================================
+   Phase 4 — the Riff: a nested Editor↔Writer exchange indented under its root,
+   ending in pitch slips (Take / Steer… / Decline). The group reads as an ASIDE
+   on the desk — a quiet inset column with its own rule; non-hue throughout.
+   ============================================================ */
+.bp-riff-group {
+  margin: -8px 0 22px 16px; padding: 12px 0 6px 16px;
+  border-left: 2px dotted var(--bp-ink-line);
+}
+/* legs cluster tighter than top-level turns (they're one exchange) */
+.bp-msg--riff-leg { margin-bottom: 14px; }
+/* the non-hue leg marker in a leg's slug */
+.bp-riff-leg-mark {
+  margin-left: 6px; font-family: var(--bp-mono); font-size: 8.5px; letter-spacing: .1em;
+  text-transform: uppercase; color: var(--bp-ink-text-faint); opacity: .8;
+}
+
+/* the pitch card body — the pitch prose (serif, on paper) */
+.bp-slip-pitch-body { font-style: normal; }
+
+/* group-level steer — a one-line "point them somewhere new" input */
+.bp-riff-steer {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+  margin: 4px 0 2px; padding: 8px 0 2px;
+}
+.bp-riff-steer-input {
+  flex: 1; min-width: 180px; box-sizing: border-box;
+  background: rgba(255, 255, 255, .04);
+  color: var(--bp-ink-text); border: 1px solid var(--bp-ink-line); border-radius: var(--bp-r);
+  padding: 7px 10px; font-family: var(--bp-serif-body); font-size: 14px;
+}
+.bp-riff-steer-input:focus { outline: none; border-color: var(--bp-blue); }
+.bp-riff-steer-input::placeholder { color: var(--bp-ink-text-faint); font-style: italic; }
+.bp-riff-steer .bp-slip-btn {
+  color: var(--bp-ink-text-dim); border-color: var(--bp-ink-line); background: transparent;
+}
+.bp-riff-steer .bp-slip-btn:hover:not(:disabled) {
+  color: var(--bp-paper); border-color: var(--bp-ink-text-faint);
+}
+.bp-riff-steer .bp-slip-btn--primary {
+  background: var(--bp-ink-text); color: var(--bp-ink-1, #1a1712); border-color: var(--bp-ink-text);
+}
+.bp-riff-steer-error {
+  flex-basis: 100%; font-family: var(--bp-sans); font-size: 11.5px; color: var(--bp-red-soft);
+}
+.bp-riff-queued-note {
+  margin: 6px 0 0; font-family: var(--bp-serif-body); font-style: italic; font-size: 12.5px;
+  color: var(--bp-ink-text-faint); line-height: 1.5;
+}
+
+/* drafting — an honest "in progress" state for a streaming (non-text) slip leg.
+   The dot shares the transcript loader's `bp-thread-pulse` keyframe (the old
+   byte-identical `bp-slip-pulse` copy is retired — one keyframe, two dots). */
+.bp-slip-drafting { display: flex; align-items: center; gap: 6px; height: 22px; }
+.bp-slip-drafting-dot {
+  width: 6px; height: 6px; border-radius: 50%; background: var(--bp-blue-ink);
+  opacity: .35; animation: bp-thread-pulse 1.1s ease-in-out infinite;
+}
+.bp-slip-drafting-dot:nth-child(2) { animation-delay: .18s; }
+.bp-slip-drafting-dot:nth-child(3) { animation-delay: .36s; }
+.bp-slip-drafting-label {
+  margin-left: 6px; font-family: var(--bp-mono); font-size: 8.5px; letter-spacing: .14em;
+  text-transform: uppercase; color: var(--bp-ink-text-faint);
+}
+@media (prefers-reduced-motion: reduce) { .bp-slip-drafting-dot { animation: none; } }
+
+/* rehydrate loading — three quiet dots */
+.bp-table-loading {
+  display: flex; align-items: center; gap: 7px; justify-content: center;
+  padding: 60px 0; color: var(--bp-ink-text-faint);
+}
+.bp-thread-dot {
+  width: 6px; height: 6px; border-radius: 50%; background: currentColor; opacity: .4;
+  animation: bp-thread-pulse 1.1s ease-in-out infinite;
+}
+.bp-thread-dot:nth-child(2) { animation-delay: .18s; }
+.bp-thread-dot:nth-child(3) { animation-delay: .36s; }
+@keyframes bp-thread-pulse { 0%,100% { opacity: .25; transform: translateY(0); } 50% { opacity: .9; transform: translateY(-2px); } }
+@media (prefers-reduced-motion: reduce) { .bp-thread-dot { animation: none; } }
+.bp-table-loading-label {
+  font-family: var(--bp-mono); font-size: 10.5px; letter-spacing: .06em; margin-left: 4px;
+}
+
+/* rehydrate error — an honest message + a real Retry */
+.bp-table-error { max-width: 420px; margin: 48px auto; text-align: center; }
+.bp-table-error-lead { font-family: var(--bp-serif-display); font-size: 20px; color: var(--bp-ink-text-dim); margin: 0 0 8px; }
+.bp-table-error-detail { font-size: 12.5px; color: var(--bp-ink-text-faint); margin: 0 0 14px; }
+.bp-table-retry {
+  font-family: var(--bp-sans); font-size: 12px; color: var(--bp-blue-ink);
+  padding: 6px 14px; border: 1px solid var(--bp-ink-line); border-radius: var(--bp-r);
+  transition: border-color .14s, color .14s;
+}
+.bp-table-retry:hover { color: var(--bp-paper); border-color: var(--bp-ink-text-faint); }
+
+/* the quiet, non-persisted "table is being set" line */
+.bp-table-hint {
+  font-family: var(--bp-serif-body); font-style: italic; font-size: 13.5px; line-height: 1.6;
+  color: var(--bp-ink-text-faint); border-left: 2px solid var(--bp-ink-line);
+  padding: 4px 0 4px 14px; margin: 2px 0 22px;
+}
+.bp-table-senderror {
+  font-family: var(--bp-sans); font-size: 12px; color: var(--bp-red-soft);
+  padding: 8px 26px; margin: 0; border-top: 1px solid var(--bp-red-line);
+  background: var(--bp-red-wash);
+}
+/* structured-verb-while-busy notice — honest, quiet, not an error */
+.bp-table-structured-busy {
+  font-family: var(--bp-sans); font-style: italic; font-size: 11.5px; line-height: 1.5;
+  color: var(--bp-ink-text-faint); padding: 6px 26px 0; margin: 0;
+}
+
+/* empty table first-run state */
+.bp-empty-table { max-width: 420px; margin: 56px auto; text-align: center; color: var(--bp-ink-text-faint); }
+.bp-empty-table-big {
+  display: block; font-family: var(--bp-serif-display); font-size: 25px;
+  color: var(--bp-ink-text-dim); margin-bottom: 10px;
+}
+.bp-empty-table p { font-size: 13px; line-height: 1.7; margin: 0; }
+
+/* ---------- composer (bottom bar of the table) ---------- */
+.bp-composer {
+  flex: none; border-top: 1px solid var(--bp-ink-line); background: var(--bp-ink-1);
+  padding: 12px 26px 16px;
+}
+/* idle suggestion chips — seed a real prompt; shown ONLY while the box is empty.
+   Dashed outline + sans label reads as "optional starter", distinct from the
+   solid quote chips; no hue meaning. */
+.bp-suggest-row { display: flex; flex-wrap: wrap; gap: 7px; margin-bottom: 9px; }
+.bp-suggest-chip {
+  font-family: var(--bp-sans); font-size: 11.5px; color: var(--bp-ink-text-dim);
+  border: 1px dashed var(--bp-ink-line); background: transparent;
+  padding: 5px 11px; border-radius: 99px; cursor: pointer;
+  transition: color .14s, border-color .14s, background .14s;
+}
+.bp-suggest-chip:hover { color: var(--bp-paper); border-color: var(--bp-ink-text-faint); background: var(--bp-ink-2); }
+.bp-suggest-chip:focus-visible { outline: 2px solid var(--bp-blue-ink); outline-offset: 1px; }
+
+.bp-composer-main { display: flex; align-items: flex-end; gap: 10px; }
+.bp-persona-seg {
+  flex: none; display: flex; padding: 3px; gap: 1px;
+  background: var(--bp-ink-0); border: 1px solid var(--bp-ink-line); border-radius: 99px;
+}
+.bp-persona-btn {
+  display: inline-flex; align-items: center; gap: 5px;
+  font-family: var(--bp-sans); font-size: 11.5px; font-weight: 500; letter-spacing: .01em;
+  padding: 6px 11px; border-radius: 99px; color: var(--bp-ink-text-faint);
+  transition: background .14s, color .14s;
+}
+.bp-persona-btn:hover { color: var(--bp-ink-text); }
+.bp-persona-btn.bp-on[data-persona="editor"] { background: var(--bp-red-tint); color: var(--bp-red-soft); }
+.bp-persona-btn.bp-on[data-persona="writer"] { background: rgba(58, 102, 196, .16); color: var(--bp-blue-ink); }
+.bp-persona-btn.bp-on[data-persona="both"] { background: var(--bp-ink-3); color: var(--bp-paper); }
+.bp-persona-btn:focus-visible { outline: 2px solid var(--bp-blue-ink); outline-offset: 1px; }
+.bp-persona-mark { font-family: var(--bp-serif-body); font-style: italic; opacity: .85; }
+.bp-composer-input {
+  /* Taller, scrollable text pane now that the persona segment moved out of the
+     composer row (GW3.6 slice 2): a comfortable 2-line default that grows to a
+     220px cap, then scrolls internally. */
+  flex: 1; resize: none; max-height: 220px; min-height: 64px; overflow-y: auto;
+  background: var(--bp-ink-0); color: var(--bp-ink-text);
+  border: 1px solid var(--bp-ink-line); border-radius: 8px; padding: 11px 13px;
+  font-family: var(--bp-serif-body); font-size: 15px; line-height: 1.5;
+}
+.bp-composer-input:focus { outline: none; border-color: var(--bp-blue); }
+.bp-composer-input::placeholder { color: var(--bp-ink-text-faint); font-style: italic; }
+.bp-composer-input:disabled { opacity: .6; cursor: default; }
+.bp-send {
+  flex: none; font-family: var(--bp-sans); font-size: 13px; font-weight: 600;
+  padding: 11px 18px; border-radius: 8px; background: var(--bp-paper); color: var(--bp-paper-text);
+  transition: filter .14s;
+}
+.bp-send:hover:not(:disabled) { filter: brightness(1.06); }
+.bp-send:disabled { opacity: .4; cursor: default; }
+.bp-send:focus-visible { outline: 2px solid var(--bp-blue-ink); outline-offset: 2px; }
+
+/* No-passage hint — one quiet caption under the input, shown once the writer
+   types with nothing on the table. Muted secondary text, no hue meaning, so it
+   never competes with Send or reads as an error. */
+.bp-noquote-hint {
+  margin: 8px 2px 0;
+  font-family: var(--bp-sans); font-size: 11.5px; line-height: 1.5;
+  color: var(--bp-ink-text-dim);
+}
+
+/* ---------- history dock (top-bar toggle → slide-in over the galley) ---------- */
+.bp-history-scrim {
+  position: fixed; inset: 52px 0 0; z-index: 70;
+  background: rgba(8, 10, 16, .5); border: none; cursor: pointer;
+  animation: bp-scrim-in .16s ease;
+}
+.bp-history-dock {
+  position: fixed; top: 52px; bottom: 0; left: 0; z-index: 71;
+  width: 420px; max-width: 92vw;
+  display: flex; flex-direction: column; min-height: 0;
+  background: var(--bp-ink-1); border-right: 1px solid var(--bp-ink-line);
+  box-shadow: 24px 0 60px -20px rgba(0, 0, 0, .7);
+  animation: bp-dock-in .2s cubic-bezier(.2, .7, .3, 1);
+}
+@keyframes bp-dock-in { from { transform: translateX(-16px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .bp-history-scrim, .bp-history-dock { animation: none; }
+}
+.bp-history-dock-head {
+  flex: none; padding: 16px 18px 13px; border-bottom: 1px solid var(--bp-ink-line);
+  display: flex; align-items: baseline; justify-content: space-between; gap: 10px;
+}
+.bp-history-dock-head h2 {
+  font-family: var(--bp-serif-display); font-weight: 400; font-size: 21px;
+  color: var(--bp-paper); margin: 0;
+}
+.bp-history-dock-close {
+  font-family: var(--bp-mono); font-size: 11px; color: var(--bp-ink-text-dim);
+  padding: 5px 10px; border: 1px solid var(--bp-ink-line); border-radius: var(--bp-r);
+  background: transparent; cursor: pointer; transition: color .15s, border-color .15s;
+}
+.bp-history-dock-close:hover { color: var(--bp-paper); border-color: var(--bp-ink-text-faint); }
+.bp-history-dock-body { flex: 1; overflow-y: auto; min-height: 0; padding: 4px 0 20px; }
+
+/* History scope switch — Manuscript · Concept (GW3.3 §6). The same underline
+   language as .bp-galley-tab: state is the underline + ink shift, never hue —
+   colourblind-safe. Sits flush under the dock head in the dock's dark palette. */
+.bp-hist-scope {
+  flex: none; display: flex; gap: 2px; padding: 0 14px;
+  border-bottom: 1px solid var(--bp-ink-line);
+}
+.bp-hist-scope-tab {
+  appearance: none; background: none; border: none; cursor: pointer;
+  font-family: var(--bp-mono); font-size: 11px; letter-spacing: .08em;
+  text-transform: uppercase; color: var(--bp-ink-text-faint);
+  padding: 7px 10px 8px; border-bottom: 2px solid transparent; margin-bottom: -1px;
+  transition: color .14s, border-color .14s;
+}
+.bp-hist-scope-tab:hover { color: var(--bp-ink-text-dim); }
+.bp-hist-scope-tab.bp-on { color: var(--bp-paper); border-bottom-color: var(--bp-blue); }
+.bp-hist-scope-tab:focus-visible { outline: 2px solid var(--bp-blue-ink); outline-offset: -2px; }
+.bp-hist-scope-tab:disabled { cursor: default; opacity: .55; }
+
+/* ---------- job tray ---------- */
+
+/* ErrorBoundary fallback — a crashed region shows this instead of blanking. */
+.bp-errbound {
+  margin: 12px; padding: 14px 16px; border-radius: 8px;
+  background: var(--bp-ink-2); border: 1px solid rgba(212, 85, 58, .45);
+  color: var(--bp-ink-text);
+}
+.bp-errbound-title { font-size: 13px; font-weight: 600; margin: 0 0 6px; }
+.bp-errbound-msg {
+  font-family: var(--bp-mono); font-size: 11.5px; color: var(--bp-ink-text-dim);
+  margin: 0 0 10px; white-space: pre-wrap; word-break: break-word;
+}
+.bp-errbound-retry {
+  font-family: var(--bp-sans); font-size: 12px; color: var(--bp-blue-ink);
+  background: transparent; border: none; padding: 0; cursor: pointer;
+  text-decoration: underline dotted;
+}
+
+.bp-tray {
+  position: fixed; left: 22px; bottom: 22px; z-index: 80;
+  display: flex; flex-direction: column; gap: 8px; align-items: flex-start;
+}
+/* The job list slides up out of the pill; collapsed it takes no space and can't
+   float over the manuscript/letter. */
+.bp-tray-panel {
+  width: 300px; max-height: 42vh; overflow-y: auto;
+  display: flex; flex-direction: column; gap: 8px;
+  transition: opacity .18s ease, transform .18s ease, max-height .2s ease;
+}
+.bp-tray-panel.bp-collapsed {
+  max-height: 0; opacity: 0; transform: translateY(6px);
+  overflow: hidden; pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) { .bp-tray-panel { transition: none; } }
+/* The collapsed pill — an unobtrusive, always-small toggle bottom-left. */
+.bp-tray-toggle {
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 7px 13px; border-radius: 999px;
+  background: var(--bp-ink-2); border: 1px solid var(--bp-ink-line);
+  color: var(--bp-ink-text); font-family: var(--bp-sans); font-size: 12px;
+  cursor: pointer; box-shadow: 0 10px 26px -10px rgba(0, 0, 0, .55);
+}
+.bp-tray-toggle:hover { border-color: var(--bp-ink-text-faint); }
+.bp-tray-toggle .bp-jspin, .bp-tray-toggle .bp-jdot { width: 9px; height: 9px; }
+.bp-tray-toggle-label { font-variant-numeric: tabular-nums; }
+.bp-tray-caret { color: var(--bp-ink-text-faint); font-size: 10px; margin-left: 1px; }
+.bp-job {
+  background: var(--bp-ink-2); border: 1px solid var(--bp-ink-line); border-radius: 6px;
+  padding: 11px 13px; box-shadow: 0 14px 34px -10px rgba(0, 0, 0, .6);
+  animation: bp-rise .25s ease;
+}
+@keyframes bp-rise { from { opacity: 0; transform: translateY(6px); } }
+@media (prefers-reduced-motion: reduce) { .bp-job { animation: none; } }
+.bp-job .bp-jrow { display: flex; align-items: center; gap: 9px; }
+.bp-job .bp-jspin {
+  width: 10px; height: 10px; border-radius: 50%; flex: none;
+  border: 2px solid var(--bp-ink-line); border-top-color: var(--bp-blue-ink);
+  animation: bp-spin 1s linear infinite;
+}
+@keyframes bp-spin { to { transform: rotate(360deg); } }
+.bp-job .bp-jdot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+.bp-job .bp-jdot.bp-done { background: var(--bp-green); }
+.bp-job .bp-jdot.bp-failed { background: var(--bp-red); }
+.bp-job .bp-jdot.bp-canceled { background: var(--bp-ink-text-faint); }
+.bp-job .bp-jdot.bp-stale { background: var(--bp-amber); }
+.bp-job .bp-jl { flex: 1; font-size: 12px; color: var(--bp-ink-text); min-width: 0; }
+.bp-job .bp-jstate { font-family: var(--bp-mono); font-size: 10px; color: var(--bp-ink-text-faint); }
+.bp-job .bp-jdismiss {
+  flex: none; width: 18px; height: 18px; margin-left: 2px; padding: 0;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 15px; line-height: 1; color: var(--bp-ink-text-faint);
+  background: transparent; border: none; border-radius: 4px; cursor: pointer;
+}
+.bp-job .bp-jdismiss:hover { color: var(--bp-ink-text); background: var(--bp-ink-line); }
+.bp-job .bp-jp { font-family: var(--bp-mono); font-size: 10px; color: var(--bp-ink-text-faint); margin-top: 5px; padding-left: 19px; }
+.bp-job.bp-job-error { border-color: rgba(212, 85, 58, .4); }
+.bp-job .bp-jretry {
+  font-family: var(--bp-sans); font-size: 11px; color: var(--bp-blue-ink);
+  padding: 2px 0; margin-top: 4px; text-decoration: underline dotted;
+}
+
+/* ---------- scrollbars ---------- */
+.bp-root ::-webkit-scrollbar { width: 10px; height: 10px; }
+.bp-root ::-webkit-scrollbar-thumb { background: var(--bp-ink-3); border-radius: 6px; border: 2px solid var(--bp-ink-0); }
+.bp-root ::-webkit-scrollbar-track { background: transparent; }
+
+@media (max-width: 1100px) {
+  .bp-galley { width: 52%; }
+  .bp-paper { padding: 48px 40px 64px; }
+}
+@media (max-width: 820px) {
+  /* Stack the desk: the galley leads, the table follows below it. */
+  .bp-stage { flex-direction: column; }
+  .bp-galley { width: auto; border-right: none; border-bottom: 1px solid var(--bp-ink-line); }
+  .bp-history-dock { width: 100vw; }
+}
+
+/* ============================================================
+   Task 7 — the manuscript editor (the writer's pen)
+   Lives inside .bp-paper, so it inherits the paper's cream +
+   ink-brown ink. Understated chrome up top; serif galley below.
+   ============================================================ */
+
+.bp-editor-shell { position: relative; }
+
+/* --- thin control bar: save state (left) · snapshot (right) --- */
+.bp-ms-bar {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 14px; margin: 0 0 22px;
+  padding-bottom: 12px; border-bottom: 1px solid var(--bp-paper-line);
+}
+.bp-ms-status {
+  display: inline-flex; align-items: center; gap: 8px;
+  font-family: var(--bp-mono); font-size: 10.5px; letter-spacing: .1em;
+  text-transform: uppercase; color: var(--bp-paper-text-dim);
+  transition: color .2s ease;
+}
+.bp-ms-status-dot {
+  width: 7px; height: 7px; border-radius: 50%; flex: none;
+  background: var(--bp-paper-line); transition: background .2s ease, box-shadow .2s ease;
+}
+.bp-ms-status-saved .bp-ms-status-dot { background: var(--bp-green); }
+.bp-ms-status-dirty .bp-ms-status-dot { background: var(--bp-amber); }
+.bp-ms-status-saving .bp-ms-status-dot {
+  background: var(--bp-blue);
+  box-shadow: 0 0 0 0 rgba(58, 102, 196, .5);
+  animation: bp-ms-pulse 1.1s ease-in-out infinite;
+}
+.bp-ms-status-error { color: var(--bp-red); }
+.bp-ms-status-error .bp-ms-status-dot { background: var(--bp-red); }
+@keyframes bp-ms-pulse {
+  0%   { box-shadow: 0 0 0 0 rgba(58, 102, 196, .45); }
+  70%  { box-shadow: 0 0 0 5px rgba(58, 102, 196, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(58, 102, 196, 0); }
+}
+@media (prefers-reduced-motion: reduce) { .bp-ms-status-saving .bp-ms-status-dot { animation: none; } }
+
+.bp-ms-snapshot {
+  font-family: var(--bp-sans); font-size: 12px; font-weight: 500; letter-spacing: .02em;
+  color: var(--bp-paper-text-dim);
+  border: 1px solid var(--bp-paper-line); border-radius: var(--bp-r);
+  padding: 6px 14px; transition: all .15s ease; white-space: nowrap;
+}
+.bp-ms-snapshot:hover:not(:disabled) {
+  color: var(--bp-paper-text); border-color: var(--bp-paper-text-dim); background: var(--bp-paper-shade);
+}
+.bp-ms-snapshot:disabled { opacity: .5; cursor: default; }
+
+/* a plain text-button used by the banner + load error */
+.bp-ms-linkbtn {
+  font-family: var(--bp-sans); font-size: 12px; font-weight: 600;
+  color: var(--bp-blue); text-decoration: underline dotted; text-underline-offset: 3px;
+  padding: 2px 0; white-space: nowrap;
+}
+.bp-ms-linkbtn:hover { color: var(--bp-blue-ink); }
+
+/* --- sticky save-failure banner (text is never lost; Retry re-PUTs) --- */
+.bp-save-banner {
+  display: flex; align-items: center; gap: 14px;
+  margin: 0 0 20px; padding: 11px 15px;
+  background: rgba(212, 85, 58, .08);
+  border: 1px solid rgba(212, 85, 58, .35); border-left: 3px solid var(--bp-red);
+  border-radius: var(--bp-r);
+}
+.bp-save-banner-text {
+  flex: 1; font-family: var(--bp-serif-body); font-size: 14px; line-height: 1.5;
+  color: var(--bp-paper-text);
+}
+.bp-save-banner-guarantee { color: var(--bp-ink-text-dim); font-style: italic; }
+
+/* --- document skeleton while the manuscript loads --- */
+.bp-ms-skeleton { display: flex; flex-direction: column; gap: 16px; padding: 6px 0 20px; }
+.bp-ms-skeleton .bp-skel-line {
+  height: 15px; margin: 0;
+  background: linear-gradient(90deg, var(--bp-paper-shade) 0%, var(--bp-paper-line) 45%, var(--bp-paper-shade) 80%);
+  background-size: 200% 100%;
+}
+
+/* --- the galley: TipTap prose --- */
+.bp-editor .ProseMirror {
+  font-family: var(--bp-serif-body); font-size: 18px; line-height: 1.72;
+  color: var(--bp-paper-text); outline: none; min-height: 40vh;
+}
+.bp-editor .ProseMirror p { margin: 0; }
+/* Paragraph spacing (V3 demo feedback / spec §4: 0.6em): these adjacency rules
+   are where real paragraph spacing lives. They must OUTRANK `p { margin: 0 }`
+   (0,2,1), hence the (0,2,2) adjacent-sibling selectors. h+p gets the gap too —
+   the global h1-h6 reset (index.css) zeroes heading margin-bottom, so body text
+   would otherwise sit flush under a heading. */
+.bp-editor .ProseMirror p + p { margin-top: 0.6em; }
+.bp-editor .ProseMirror h1 + p,
+.bp-editor .ProseMirror h2 + p,
+.bp-editor .ProseMirror h3 + p { margin-top: 0.6em; }
+.bp-editor .ProseMirror h1,
+.bp-editor .ProseMirror h2,
+.bp-editor .ProseMirror h3 {
+  font-family: var(--bp-serif-display); font-weight: 400; color: var(--bp-paper-text);
+  line-height: 1.16; letter-spacing: .01em;
+}
+.bp-editor .ProseMirror h1 { font-size: 33px; margin-top: 1.4em; }
+.bp-editor .ProseMirror h2 { font-size: 27px; margin-top: 1.5em; }
+.bp-editor .ProseMirror h3 { font-size: 21px; margin-top: 1.5em; }
+.bp-editor .ProseMirror h1:first-child,
+.bp-editor .ProseMirror h2:first-child,
+.bp-editor .ProseMirror h3:first-child,
+.bp-editor .ProseMirror p:first-child { margin-top: 0; }
+
+/* empty-manuscript placeholder line (Placeholder extension) */
+.bp-editor .ProseMirror .is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  float: left; height: 0; pointer-events: none;
+  color: var(--bp-paper-text-dim); font-style: italic;
+}
+
+/* the blue pencil: anything the AI authored gets a wash + a pencil rule + blue
+   TEXT (GW3.1 #7 — the paragraph's prose is blue, not just a gutter line; the
+   left rule stays the primary non-hue provenance cue for the colorblind reader).
+   ai_draft (drafted from scratch) and the legacy "ai" alias share the base
+   blue wash; the alias keeps un-reconciled legacy values tinted until a save
+   claims them. ai_edit (an accepted edit to existing text) gets a cooler, paler
+   wash and a lighter gutter so a revision reads distinct from a fresh draft.
+   NOTE (block-level compromise): a one-word AI edit tints the whole paragraph —
+   true per-word blue needs span-level attribution, deferred. */
+.bp-editor .ProseMirror [data-origin="ai_draft"],
+.bp-editor .ProseMirror [data-origin="ai"] {
+  background: linear-gradient(var(--bp-blue-wash), var(--bp-blue-wash));
+  box-shadow: -8px 0 0 var(--bp-blue-wash), -11px 0 0 -8px var(--bp-blue);
+  border-radius: 2px;
+  color: var(--bp-blue);
+}
+.bp-editor .ProseMirror [data-origin="ai_edit"] {
+  background: linear-gradient(var(--bp-blue-edit-wash), var(--bp-blue-edit-wash));
+  box-shadow: -8px 0 0 var(--bp-blue-edit-wash), -11px 0 0 -8px var(--bp-blue-ink);
+  border-radius: 2px;
+  color: var(--bp-blue);
+}
+
+/* ---- review anchor highlights (Task 7 logic; Task 8 renders the rail) ----
+   An anchored issue underlines its span in the manuscript, toned by severity:
+   red pencil for Must, amber for Should, faint for Could, green for a strength.
+   Decorations are applied by anchors.ts (computeAnchorDecorations). */
+.bp-editor .ProseMirror .bp-anchor-must,
+.bp-editor .ProseMirror .bp-anchor-should,
+.bp-editor .ProseMirror .bp-anchor-could,
+.bp-editor .ProseMirror .bp-anchor-strength {
+  border-radius: 2px; padding-bottom: 1px;
+  /* The underline STYLE is a second, non-hue cue — the CVD-safe redundancy the
+     red-green colorblind writer relies on (ported from prototype-chat .cnote):
+     Must = solid · Should = dashed · Could = dotted · strength = double. */
+  border-bottom: 2px solid currentColor;
+  cursor: pointer;
+}
+.bp-editor .ProseMirror .bp-anchor-must {
+  color: var(--bp-red); background-color: var(--bp-red-tint);
+  border-bottom-style: solid;
+}
+.bp-editor .ProseMirror .bp-anchor-should {
+  color: var(--bp-amber); background-color: rgba(176, 127, 46, .10);
+  border-bottom-style: dashed;
+}
+.bp-editor .ProseMirror .bp-anchor-could {
+  color: var(--bp-paper-text-dim); background-color: rgba(111, 103, 84, .08);
+  border-bottom-style: dotted;
+}
+.bp-editor .ProseMirror .bp-anchor-strength {
+  color: var(--bp-teal); background-color: var(--bp-teal-wash);
+  border-bottom: 4px double var(--bp-teal);
+}
+
+/* --- snapshot toast: quiet, self-dismissing, in-workspace --- */
+.bp-toast {
+  position: fixed; left: 50%; bottom: 30px; transform: translateX(-50%);
+  z-index: 90; max-width: 440px;
+  font-family: var(--bp-sans); font-size: 13px; color: var(--bp-ink-text);
+  background: var(--bp-ink-2); border: 1px solid var(--bp-ink-line);
+  border-left: 3px solid var(--bp-blue-ink);
+  border-radius: 6px; padding: 11px 16px;
+  box-shadow: 0 16px 40px -12px rgba(0, 0, 0, .6);
+  animation: bp-toast-in .22s ease;
+}
+@keyframes bp-toast-in { from { opacity: 0; transform: translate(-50%, 8px); } }
+@media (prefers-reduced-motion: reduce) { .bp-toast { animation: none; } }
+
+/* --- load error (manuscript itself couldn't load) --- */
+.bp-ms-error {
+  display: flex; align-items: flex-start; gap: 14px;
+  padding: 18px 20px; border: 1px solid rgba(212, 85, 58, .3);
+  border-radius: var(--bp-r); background: rgba(212, 85, 58, .05);
+}
+.bp-ms-error-mark {
+  width: 26px; height: 26px; flex: none; border-radius: 50%;
+  display: grid; place-items: center;
+  border: 1px solid rgba(212, 85, 58, .5); color: var(--bp-red);
+  font-family: var(--bp-serif-display); font-size: 16px;
+}
+.bp-ms-error-lead {
+  margin: 0 0 4px; font-family: var(--bp-serif-body); font-size: 15px; color: var(--bp-paper-text);
+}
+.bp-ms-error .bp-detail { margin: 0; }
+.bp-ms-error > button { margin-left: auto; }
+
+/* ============================================================
+   Task 8 — the history rail (versions · diff · restore)
+   Lives on the desk (ink-dark), so it reads as chrome, not paper.
+   Understated: the manuscript is the star; history is a quiet index.
+   ============================================================ */
+
+.bp-history { display: flex; flex-direction: column; margin: 4px 0 8px; }
+.bp-hist-head {
+  display: flex; align-items: baseline; gap: 9px;
+  margin: 6px 16px 4px; padding-top: 8px;
+  border-top: 1px solid var(--bp-ink-line);
+}
+.bp-hist-head h3 {
+  font-family: var(--bp-serif-display); font-weight: 400; font-size: 18px;
+  color: var(--bp-paper); margin: 0;
+}
+.bp-hist-count {
+  font-family: var(--bp-mono); font-size: 10px; color: var(--bp-ink-text-faint);
+  border: 1px solid var(--bp-ink-line); border-radius: 99px; padding: 1px 7px;
+}
+
+.bp-hist-body { display: flex; flex-direction: column; gap: 5px; padding: 6px 12px 2px; }
+
+/* loading skeleton rows */
+.bp-hist-skel {
+  border: 1px solid var(--bp-ink-line); border-radius: 4px; padding: 11px 12px;
+  background: rgba(29, 33, 48, .4);
+}
+.bp-hist-skel .bp-skel-line { height: 10px; margin-bottom: 8px; }
+.bp-hist-skel .bp-skel-line:last-child { margin-bottom: 0; }
+
+/* error + empty */
+.bp-hist-error { margin: 8px 16px; padding: 12px 14px;
+  border: 1px solid rgba(212, 85, 58, .3); border-left: 3px solid var(--bp-red);
+  border-radius: 4px; background: rgba(212, 85, 58, .05); }
+.bp-hist-error-lead { margin: 0 0 4px; font-size: 13px; color: var(--bp-ink-text); }
+.bp-hist-error .bp-detail { margin: 0 0 8px; }
+
+.bp-hist-empty {
+  margin: 14px 16px; padding: 20px 16px; text-align: center;
+  color: var(--bp-ink-text-dim); border: 1px dashed var(--bp-ink-line); border-radius: 4px;
+}
+.bp-hist-empty-mark {
+  display: block; font-family: var(--bp-serif-display); font-size: 30px;
+  color: var(--bp-ink-text-faint); line-height: 1; margin-bottom: 8px;
+}
+.bp-hist-empty p { margin: 0; font-size: 13px; line-height: 1.55; }
+
+/* a version row — a plain container holding two SIBLING native buttons: the
+   row-select button (spans the body, aria-pressed) and, on the sole-selected
+   row, the Restore button. The container owns the bordered/selected chrome; the
+   select button is chrome-reset so its hit-target IS the row body. */
+.bp-version-row {
+  display: flex; align-items: center; gap: 8px;
+  border: 1px solid var(--bp-ink-line); border-radius: 4px;
+  background: var(--bp-ink-2); overflow: hidden;
+  transition: border-color .15s, background .15s, box-shadow .15s;
+}
+/* Hover reacts on the container, but NOT while a restore is in flight
+   (.bp-row-busy) — a frozen row must give no hover affordance. */
+.bp-version-row:not(.bp-row-busy):hover {
+  border-color: var(--bp-ink-text-faint); background: var(--bp-ink-3);
+}
+.bp-version-row.bp-row-busy { opacity: .5; }
+.bp-version-row.bp-selected {
+  border-color: var(--bp-blue); background: rgba(58, 102, 196, .12);
+  box-shadow: inset 2px 0 0 var(--bp-blue);
+}
+
+/* The row-select button — reset native chrome so it reads as the row body; its
+   padding makes the hit-target cover tick + name + meta + kind chip. */
+.bp-version-select {
+  flex: 1; min-width: 0; display: flex; align-items: center; gap: 11px;
+  padding: 10px 12px; text-align: left;
+  background: none; border: none; font: inherit; color: inherit;
+  cursor: pointer;
+}
+.bp-version-select:disabled { cursor: default; }
+.bp-version-select:focus-visible { outline: 2px solid var(--bp-blue-ink); outline-offset: -2px; }
+.bp-version-tick {
+  font-family: var(--bp-mono); font-size: 11px; color: var(--bp-blue-ink);
+  flex: none; width: 30px;
+}
+.bp-version-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.bp-version-name {
+  font-size: 13px; color: var(--bp-ink-text); font-weight: 500;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.bp-version-meta {
+  display: flex; gap: 10px; font-family: var(--bp-mono); font-size: 10px;
+  color: var(--bp-ink-text-faint);
+}
+/* A passive descriptive chip — a LABEL, not a control (U1). cursor:default and
+   no hover/focus affordance so it never reads as the Restore button. */
+.bp-version-kind {
+  flex: none; font-family: var(--bp-mono); font-size: 9px; letter-spacing: .1em;
+  text-transform: uppercase; padding: 2px 7px; border-radius: 99px;
+  border: 1px solid var(--bp-ink-line); color: var(--bp-ink-text-dim);
+  cursor: default; user-select: none;
+}
+.bp-version-kind.bp-kind-restore { color: var(--bp-blue-ink); border-color: rgba(58, 102, 196, .4); }
+.bp-version-kind.bp-kind-import { color: var(--bp-gold); border-color: rgba(201, 162, 75, .4); }
+/* auto-saved: the quietest chip — a data-safety snapshot, not writer intent. */
+.bp-version-kind.bp-kind-auto {
+  color: var(--bp-ink-text-faint); border-style: dashed; text-transform: none;
+  letter-spacing: .04em;
+}
+
+/* Inline Restore, revealed on the sole-selected row — the action sits WHERE the
+   writer clicked, in blue ink, clearly distinct from the passive chip. */
+.bp-version-restore {
+  flex: none; margin-right: 12px; font-family: var(--bp-sans); font-size: 11px;
+  font-weight: 500; color: var(--bp-paper); background: var(--bp-blue);
+  border: 1px solid var(--bp-blue); border-radius: var(--bp-r);
+  padding: 4px 12px; transition: all .15s ease; white-space: nowrap; cursor: pointer;
+}
+.bp-version-restore:hover:not(:disabled) { background: var(--bp-blue-ink); border-color: var(--bp-blue-ink); }
+.bp-version-restore:focus-visible { outline: 2px solid var(--bp-blue-ink); outline-offset: 2px; }
+.bp-version-restore:disabled { opacity: .55; cursor: default; }
+
+/* action bar: now just the guiding hint (Restore moved onto the row). */
+.bp-hist-actions {
+  display: flex; align-items: center; gap: 10px; margin: 8px 16px 4px;
+  padding-top: 10px; border-top: 1px solid var(--bp-ink-line);
+}
+.bp-hist-hint { flex: 1; font-size: 11px; color: var(--bp-ink-text-faint); line-height: 1.4; }
+
+.bp-hist-restore-error {
+  margin: 4px 16px; padding: 9px 12px; font-size: 12px; color: var(--bp-red-soft);
+  border: 1px solid rgba(212, 85, 58, .3); border-radius: 4px; background: rgba(212, 85, 58, .06);
+}
+
+/* Inline refresh failure over an already-loaded list: quiet, .bp-detail-toned —
+   the stale rows below stay the focus, this is just a status line + retry. */
+.bp-hist-refresh-error {
+  margin: 4px 16px 6px; display: flex; align-items: baseline; gap: 10px;
+}
+.bp-hist-refresh-error .bp-detail { margin: 0; color: var(--bp-red-soft); }
+
+/* ---- diff panel ---- */
+.bp-diff { margin: 8px 16px 6px; border: 1px solid var(--bp-ink-line); border-radius: 4px; overflow: hidden; }
+.bp-diff-head {
+  padding: 8px 12px; font-family: var(--bp-mono); font-size: 10.5px;
+  color: var(--bp-ink-text-dim); background: var(--bp-ink-1); border-bottom: 1px solid var(--bp-ink-line);
+}
+.bp-diff-head b { color: var(--bp-blue-ink); font-weight: 500; }
+.bp-diff-loading { padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+.bp-diff-body {
+  padding: 13px 14px; font-family: var(--bp-serif-body); font-size: 14px; line-height: 1.7;
+  color: var(--bp-ink-text); max-height: 40vh; overflow-y: auto; white-space: pre-wrap;
+}
+/* The diff is block-granular — every op IS a whole manuscript paragraph. Render
+   them as blocks with paragraph spacing so a multi-paragraph diff reads as
+   paragraphs, not one merged wall of text (GW3 P0 manuscript spacing, DM5
+   read-only view). The editor already spaces its paragraphs (the
+   .ProseMirror p + p / h+p 0.6em rules); this brings the read-only diff into
+   parity. */
+.bp-diff-body .bp-diff-del,
+.bp-diff-body .bp-diff-add,
+.bp-diff-body .bp-diff-same { display: block; }
+.bp-diff-body > * + * { margin-top: 0.6em; }
+/* del: struck through, red-pencil toned */
+.bp-diff-del {
+  color: var(--bp-red-soft); text-decoration: line-through;
+  text-decoration-color: rgba(212, 85, 58, .8);
+  background: rgba(212, 85, 58, .08); border-radius: 2px;
+}
+/* add: neutral for writer text, blue-pencil wash for AI-origin adds */
+.bp-diff-add {
+  text-decoration: none; background: rgba(46, 143, 143, .16);
+  color: var(--bp-ink-text); border-radius: 2px;
+}
+/* AI-origin adds get the blue-pencil wash for all three values a read path can
+   serve: the legacy "ai" alias plus ai_draft / ai_edit. */
+.bp-diff-add[data-origin="ai"],
+.bp-diff-add[data-origin="ai_draft"],
+.bp-diff-add[data-origin="ai_edit"] {
+  background: rgba(58, 102, 196, .2); color: var(--bp-blue-ink);
+  box-shadow: inset 0 -1px 0 rgba(58, 102, 196, .5);
+}
+.bp-diff-same { color: var(--bp-ink-text-dim); }
+
+/* diff failure fallback: both versions in full, side by side */
+.bp-diff-fallbackwrap { padding: 11px 12px; }
+.bp-diff-fallbackwrap .bp-detail { margin: 0 0 9px; }
+.bp-diff-cols { display: flex; gap: 10px; }
+.bp-diff-col { flex: 1; min-width: 0; border: 1px solid var(--bp-ink-line); border-radius: 4px; overflow: hidden; }
+.bp-diff-col-head {
+  font-family: var(--bp-mono); font-size: 10px; color: var(--bp-blue-ink);
+  padding: 6px 9px; background: var(--bp-ink-1); border-bottom: 1px solid var(--bp-ink-line);
+}
+.bp-diff-col-text {
+  padding: 10px; font-family: var(--bp-serif-body); font-size: 12.5px; line-height: 1.6;
+  color: var(--bp-ink-text-dim); white-space: pre-wrap; max-height: 34vh; overflow-y: auto;
+}
+.bp-diff-error {
+  padding: 12px 14px; font-size: 12px; color: var(--bp-red-soft);
+}
+
+/* --- warnings + phantom + error --- */
+
+.bp-review-error .bp-detail { margin: 0 0 12px; }
+
+/* --- the letter (paper) --- */
+.bp-letter {
+  margin: 12px 16px; background: var(--bp-paper); color: var(--bp-paper-text);
+  border-radius: 2px; box-shadow: 0 10px 28px -14px rgba(0, 0, 0, .6); overflow: hidden;
+}
+
+.bp-letter-h {
+  font-family: var(--bp-mono); font-size: 10px; letter-spacing: .16em; text-transform: uppercase;
+  color: var(--bp-blue); margin: 16px 0 8px;
+}
+
+/* --- the plan (Must/Should/Could) --- */
+
+.bp-plan-group { margin-bottom: 12px; }
+.bp-plan-group:last-child { margin-bottom: 0; }
+.bp-plan-head {
+  font-family: var(--bp-mono); font-size: 10px; letter-spacing: .14em; text-transform: uppercase;
+  display: flex; align-items: center; gap: 7px; margin-bottom: 5px;
+}
+
+.bp-plan-n {
+  font-size: 9.5px; border: 1px solid currentColor; border-radius: 99px; padding: 0 6px; opacity: .8;
+}
+/* Second, non-hue cue on the plan groups: the count-pill border STYLE tracks
+   severity (Must solid · Should dashed · Could dotted) alongside the label. */
+
+.bp-plan-list { margin: 0; padding-left: 16px; }
+.bp-plan-list li { font-size: 12.5px; line-height: 1.5; color: var(--bp-paper-text); margin-bottom: 3px; }
+
+/* Severity chips carry the same non-hue redundancy as the anchors: the border
+   STYLE names the severity independent of color (Must solid · Should dashed ·
+   Could dotted · strength double-rule). */
+
+.bp-issue-btn {
+  font-size: 11.5px; padding: 5px 11px; border-radius: var(--bp-r); cursor: pointer;
+  border: 1px solid var(--bp-ink-line); background: var(--bp-ink-1); color: var(--bp-ink-text-dim);
+  transition: color .15s, border-color .15s;
+}
+.bp-issue-btn:hover:not(:disabled) { color: var(--bp-paper); border-color: var(--bp-ink-text-faint); }
+.bp-issue-btn:disabled { opacity: .45; cursor: default; }
+.bp-issue-btn-primary { background: var(--bp-blue); border-color: var(--bp-blue); color: #fff; }
+.bp-issue-btn-primary:hover:not(:disabled) { background: var(--bp-blue-ink); border-color: var(--bp-blue-ink); color: #fff; }
+
+.bp-issue-reason-input {
+  width: 100%; background: var(--bp-ink-0); border: 1px solid var(--bp-ink-line);
+  color: var(--bp-ink-text); border-radius: 4px; padding: 7px 10px; font-size: 12px;
+  font-family: var(--bp-sans); resize: vertical;
+}
+.bp-issue-reason-input:focus { outline: none; border-color: var(--bp-blue); }
+
+/* ============================================================
+   modal + fix overlay (shared scrim)
+   ============================================================ */
+
+@keyframes bp-scrim-in { from { opacity: 0; } }
+
+.bp-rule-text {
+  margin: 5px 0 0; font-family: var(--bp-serif-body); font-size: 13.5px; line-height: 1.6;
+  color: var(--bp-ink-text);
+}
+
+/* ============================================================
+   Task 10 — the Canon rail (browse · review queue · ask)
+   The story bible, kept honest. Lives on the desk (ink chrome).
+   Browse/queue read as a quiet index; the letter-grade paper is the
+   Review rail's alone — canon is reference, not correspondence.
+   ============================================================ */
+
+.bp-canon { display: flex; flex-direction: column; }
+
+/* --- shared states (skeleton · error · empty) --- */
+
+.bp-canon-error {
+  margin: 10px 16px; padding: 12px 14px;
+  border: 1px solid rgba(212, 85, 58, .3); border-left: 3px solid var(--bp-red);
+  border-radius: 4px; background: rgba(212, 85, 58, .05);
+}
+
+.bp-canon-error .bp-detail { margin: 0 0 8px; }
+.bp-canon-empty {
+  margin: 14px 16px; padding: 22px 16px; text-align: center;
+  color: var(--bp-ink-text-dim); border: 1px dashed var(--bp-ink-line); border-radius: 4px;
+  display: flex; flex-direction: column; align-items: center; gap: 8px;
+}
+
+.bp-canon-empty p { margin: 0; font-size: 12.5px; line-height: 1.55; max-width: 34ch; }
+
+/* citation-chip target: a brief gold pulse so the eye lands on the right fact */
+
+@keyframes bp-fact-pulse {
+  0% { box-shadow: 0 0 0 2px rgba(201, 162, 75, .7); }
+  100% { box-shadow: 0 0 0 1px rgba(201, 162, 75, .2); }
+}
+
+/* --- review queue cards --- */
+
+.bp-queue-card {
+  margin: 10px 16px; padding: 12px 14px;
+  border: 1px solid var(--bp-ink-line); border-left: 3px solid var(--bp-amber);
+  border-radius: 5px; background: var(--bp-ink-2);
+}
+.bp-queue-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.bp-queue-entity {
+  font-family: var(--bp-mono); font-size: 9.5px; letter-spacing: .12em; text-transform: uppercase;
+  color: var(--bp-blue-ink);
+}
+.bp-queue-status {
+  font-family: var(--bp-mono); font-size: 9px; letter-spacing: .1em; text-transform: uppercase;
+  color: var(--bp-amber-soft);
+}
+.bp-queue-unverified {
+  font-family: var(--bp-mono); font-size: 9px; letter-spacing: .08em; text-transform: uppercase;
+  color: var(--bp-red-soft); background: rgba(212, 85, 58, .14);
+  border-radius: 2px; padding: 2px 6px; margin-left: auto;
+}
+.bp-queue-text { margin: 8px 0 8px; font-size: 13px; color: var(--bp-ink-text); line-height: 1.55; }
+.bp-queue-source { font-family: var(--bp-mono); font-size: 10px; color: var(--bp-ink-text-faint); }
+.bp-queue-source-kind { color: var(--bp-gold); }
+.bp-queue-hint {
+  margin-top: 7px; font-size: 11px; color: var(--bp-amber); line-height: 1.5; font-style: italic;
+  padding-left: 9px; border-left: 2px solid rgba(176, 127, 46, .5);
+}
+.bp-queue-hint b { font-style: normal; color: var(--bp-amber-soft); }
+.bp-queue-blocked {
+  margin-top: 9px; padding: 9px 11px; font-size: 11.5px; line-height: 1.5;
+  color: var(--bp-red-soft); background: rgba(212, 85, 58, .07);
+  border: 1px solid rgba(212, 85, 58, .28); border-radius: 4px;
+}
+.bp-queue-error { margin: 9px 0 0; font-size: 11.5px; color: var(--bp-red-soft); line-height: 1.5; }
+.bp-queue-actions { display: flex; gap: 7px; margin-top: 11px; flex-wrap: wrap; }
+.bp-queue-edit, .bp-queue-reject { margin-top: 10px; display: flex; flex-direction: column; gap: 8px; }
+.bp-queue-edit-fields { display: flex; gap: 7px; }
+.bp-queue-edit-fields .bp-issue-reason-input { flex: 1; }
+.bp-queue-importance {
+  flex: none; background: var(--bp-ink-0); border: 1px solid var(--bp-ink-line);
+  color: var(--bp-ink-text); border-radius: 4px; padding: 7px 9px; font-size: 12px;
+  font-family: var(--bp-sans);
+}
+.bp-queue-importance:focus { outline: none; border-color: var(--bp-blue); }
+.bp-queue-edit-actions { display: flex; gap: 7px; }
+
+/* ============================================================
+   Task J8 — the Story rail (concept-as-document · beats · Expand)
+   Lives on the ink desk like the other rails; the concept blocks
+   read as a quiet manuscript-in-miniature, AI text washed blue.
+   ============================================================ */
+
+.bp-story-error .bp-detail { margin: 0 0 8px; }
+
+.bp-story-notice {
+  margin: 8px 0 0; font-size: 12px; line-height: 1.5; color: var(--bp-amber-soft);
+}
+
+/* ---- concept empty ---- */
+.bp-concept-empty {
+  padding: 14px; border: 1px dashed var(--bp-ink-line); border-radius: 4px;
+  background: rgba(29, 33, 48, .4);
+}
+
+/* AI text wears the blue-pencil wash (parity with the manuscript tint). */
+.bp-concept-block.bp-origin-ai_draft { border-left-color: var(--bp-blue); background: rgba(58, 102, 196, .07); }
+.bp-concept-block.bp-origin-ai_edit  { border-left-color: var(--bp-blue-ink); background: rgba(58, 102, 196, .045); }
+
+/* ---- beats ---- */
+
+.bp-btn:disabled { opacity: .45; cursor: default; }
+
+.bp-primary .bp-cost-chip { color: var(--bp-gold-deep); }
+
+/* ---- continuity report ---- */
+.bp-continuity {
+  margin-top: 11px; padding: 10px 11px; border-radius: 4px;
+  border: 1px solid var(--bp-ink-line); background: rgba(16, 18, 25, .55);
+}
+
+.bp-continuity-clean { margin: 4px 0 8px; font-size: 12.5px; color: var(--bp-green-soft); }
+
+.bp-continuity-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.bp-continuity-list li { font-size: 12px; line-height: 1.5; color: var(--bp-ink-text-dim); }
+.bp-continuity-fact {
+  font-family: var(--bp-mono); font-size: 10.5px; color: var(--bp-ink-text);
+  background: var(--bp-ink-2); border-radius: 3px; padding: 1px 5px; margin-right: 6px;
+}
+.bp-continuity-note { color: var(--bp-ink-text-dim); }
+.bp-continuity-quote { display: block; margin-top: 2px; color: var(--bp-ink-text-faint); font-style: italic; }
+
+/* The review letter's "what the AI knew" disclosure sits under the header on
+   the light paper surface, so its ink-toned chrome is retinted for contrast. */
+
+.bp-letter-context .bp-continuity-fact,
+.bp-letter-context .bp-context-snip {
+  color: var(--bp-paper-text); background: var(--bp-paper-shade);
+}
+
+.bp-continuity-error { margin-top: 8px; font-size: 12px; color: var(--bp-red-soft); line-height: 1.5; }
+
+/* ============================================================
+   GW3 Phase 4 — search & find/replace (SearchBar + highlights)
+
+   Colorblind-safe by construction: matches wear an AMBER wash (no
+   green, no dark red), and the ACTIVE match always carries a second,
+   non-hue cue — a solid box (manuscript / fallback) or an underline
+   (::highlight) — so "which match am I on" never rests on colour.
+   ============================================================ */
+
+.bp-search-mount { flex: none; }
+
+.bp-search-bar {
+  display: flex; flex-direction: column; gap: 6px;
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--bp-paper-line);
+  background: var(--bp-paper-shade);
+  font-family: var(--bp-sans);
+}
+.bp-search-row { display: flex; align-items: center; gap: 8px; }
+.bp-search-mark { flex: none; font-size: 14px; color: var(--bp-paper-text-dim); }
+.bp-search-mark-quiet { opacity: .55; }
+.bp-search-input {
+  flex: 1 1 auto; min-width: 0;
+  font-family: var(--bp-sans); font-size: 13px;
+  color: var(--bp-paper-text); background: var(--bp-paper-field);
+  border: 1px solid var(--bp-paper-line); border-radius: var(--bp-r);
+  padding: 5px 9px;
+}
+.bp-search-input:focus { outline: none; border-color: var(--bp-blue); }
+.bp-search-input::placeholder { color: var(--bp-paper-text-dim); font-style: italic; }
+/* The counter now sits BETWEEN the ‹ › arrows (UAT 6): centered, full-ink
+   (not dim) so "N of M" reads black like the rest of the popup chrome. */
+.bp-search-count {
+  flex: none; min-width: 54px; text-align: center; white-space: nowrap;
+  font-family: var(--bp-mono); font-size: 11px; color: var(--bp-paper-text);
+}
+.bp-search-count-err { color: var(--bp-red); }
+.bp-search-count-hint { opacity: 0; }
+.bp-search-nav, .bp-search-toggles { display: flex; gap: 2px; flex: none; align-items: center; }
+/* Rest state carries real button chrome (fill + border + legible text) so the
+   controls read WITHOUT hover — the fix is luminance contrast (white field on
+   the cream bar), never hue, so it stays colorblind-safe (GW3.1 #1). */
+.bp-search-iconbtn {
+  width: 26px; height: 26px; font-size: 16px; line-height: 1;
+  display: inline-flex; align-items: center; justify-content: center;
+  color: var(--bp-paper-text);
+  background: var(--bp-paper-field);
+  border: 1px solid var(--bp-paper-line); border-radius: var(--bp-r);
+}
+.bp-search-iconbtn:hover:not(:disabled) { background: var(--bp-paper); border-color: var(--bp-paper-text-dim); }
+.bp-search-iconbtn:disabled { opacity: .4; cursor: default; }
+.bp-search-toggle {
+  font-family: var(--bp-mono); font-size: 11px; letter-spacing: .02em;
+  color: var(--bp-paper-text);
+  background: var(--bp-paper-field);
+  border: 1px solid var(--bp-paper-line); border-radius: var(--bp-r);
+  padding: 4px 7px;
+}
+.bp-search-toggle:hover { background: var(--bp-paper); border-color: var(--bp-paper-text-dim); }
+.bp-search-toggle.bp-on { color: var(--bp-paper); background: var(--bp-blue); border-color: var(--bp-blue); }
+.bp-search-close {
+  flex: none; width: 26px; height: 26px; font-size: 18px; line-height: 1;
+  display: inline-flex; align-items: center; justify-content: center;
+  color: var(--bp-paper-text);
+  background: var(--bp-paper-field);
+  border: 1px solid var(--bp-paper-line); border-radius: var(--bp-r);
+}
+.bp-search-close:hover { background: var(--bp-paper); border-color: var(--bp-paper-text-dim); }
+.bp-search-cap, .bp-search-notice {
+  margin: 0; font-size: 11px; line-height: 1.5; color: var(--bp-paper-text-dim);
+}
+.bp-search-error { display: flex; align-items: center; gap: 10px; font-size: 12px; color: var(--bp-red); }
+.bp-search-retry {
+  font-size: 12px; font-weight: 600; color: var(--bp-blue);
+  text-decoration: underline dotted; text-underline-offset: 3px;
+}
+.bp-search-replace-row { display: flex; align-items: center; gap: 8px; }
+.bp-search-repl-btn {
+  white-space: nowrap; font-family: var(--bp-sans); font-size: 12px; font-weight: 500;
+  color: var(--bp-paper-text);
+  background: var(--bp-paper-field);
+  border: 1px solid var(--bp-paper-line); border-radius: var(--bp-r); padding: 5px 11px;
+}
+.bp-search-repl-btn:hover:not(:disabled) { background: var(--bp-paper); border-color: var(--bp-paper-text-dim); }
+.bp-search-repl-btn:disabled { opacity: .5; cursor: default; }
+.bp-search-loading { display: inline-flex; align-items: center; gap: 5px; }
+.bp-search-loading-label { font-size: 11px; }
+.bp-search-dot {
+  width: 4px; height: 4px; border-radius: 50%; background: var(--bp-paper-text-dim);
+  animation: bp-ms-pulse 1.1s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) { .bp-search-dot { animation: none; } }
+
+/* ink tone — the table's dark chrome */
+.bp-search-ink { background: var(--bp-ink-1); border-bottom-color: var(--bp-ink-line); }
+.bp-search-ink .bp-search-mark,
+.bp-search-ink .bp-search-cap,
+.bp-search-ink .bp-search-notice { color: var(--bp-ink-text-dim); }
+/* Count reads at full ink strength on the dark bar too (parity with the paper
+   tone's black counter, UAT 6). */
+.bp-search-ink .bp-search-count { color: var(--bp-ink-text); }
+.bp-search-ink .bp-search-input {
+  color: var(--bp-ink-text); background: var(--bp-ink-2); border-color: var(--bp-ink-line);
+}
+.bp-search-ink .bp-search-input::placeholder { color: var(--bp-ink-text-faint); }
+.bp-search-ink .bp-search-iconbtn,
+.bp-search-ink .bp-search-toggle,
+.bp-search-ink .bp-search-close { color: var(--bp-ink-text); background: var(--bp-ink-2); border-color: var(--bp-ink-line); }
+.bp-search-ink .bp-search-iconbtn:hover:not(:disabled),
+.bp-search-ink .bp-search-toggle:hover,
+.bp-search-ink .bp-search-close:hover { color: var(--bp-paper); border-color: var(--bp-ink-text-dim); }
+.bp-search-ink .bp-search-toggle.bp-on { color: var(--bp-paper); background: var(--bp-blue); border-color: var(--bp-blue); }
+
+/* manuscript match decorations (searchPlugin inline decorations) */
+.bp-editor .ProseMirror .bp-search-match {
+  background-color: rgba(176, 127, 46, .22); border-radius: 2px;
+}
+.bp-editor .ProseMirror .bp-search-current {
+  background-color: rgba(176, 127, 46, .42);
+  outline: 1.5px solid var(--bp-amber); /* non-hue cue: a solid box on the active match */
+}
+
+/* read-only docs + conversation — CSS Custom Highlight API overlay.
+   ::highlight() supports only color / background-color / text-decoration /
+   text-shadow, so the active match's non-hue cue is an underline.
+
+   K7: the galley find and the table find are two SEPARATE useDomFind instances
+   that can both be open at once, so each owns its OWN highlight names
+   (bp-find-galley* / bp-find-table*) — a shared name would let one bar erase the
+   other's painted matches from the single global CSS.highlights registry. The
+   legacy bp-find / bp-find-current names remain (the default instance name). */
+::highlight(bp-find),
+::highlight(bp-find-galley),
+::highlight(bp-find-table) { background-color: rgba(176, 127, 46, .28); }
+::highlight(bp-find-current),
+::highlight(bp-find-galley-current),
+::highlight(bp-find-table-current) {
+  background-color: rgba(176, 127, 46, .48);
+  text-decoration: underline;
+}
+/* the fallback (no Highlight API): an outline class on the current element */
+.bp-find-fallback-current {
+  background-color: rgba(176, 127, 46, .28);
+  outline: 1.5px solid var(--bp-amber);
+}
+

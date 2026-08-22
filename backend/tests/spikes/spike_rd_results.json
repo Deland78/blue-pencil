@@ -1,0 +1,51 @@
+{
+  "vanilla": {
+    "scores": {
+      "structure_tension": 7,
+      "character_agency": 6,
+      "voice_originality": 8,
+      "craft": 8,
+      "genre_promise": 7,
+      "overall": 7,
+      "boldness_note": "The passage commits fully to grounding existential dread in citation genealogy and bibliography cross-referencing \u2014 refusing every action-thriller shortcut and trusting that pure intellectual unease is enough, which here, it nearly is."
+    },
+    "time": 87.61098039988428,
+    "word_count": 2075,
+    "first_100_chars": "# Chapter Three\n\nThe coffee had gone cold two hours ago. Reeve knew this the way you know things per"
+  },
+  "rd_primed": {
+    "scores": {
+      "structure_tension": 7,
+      "character_agency": 6,
+      "voice_originality": 8,
+      "craft": 8,
+      "genre_promise": 8,
+      "overall": 7,
+      "boldness_note": "The author stakes the entire scene on intellectual dread alone\u2014no action, no dialogue, no conventional hook\u2014just a mind encountering the uncanny in citation data, and earns it."
+    },
+    "time": 102.7363583999686,
+    "word_count": 1221,
+    "first_100_chars": "# Chapter Three\n\n---\n\nHold on.\n\nReeve said it aloud, to the papers, to the hum of three monitors cas",
+    "priming_noun": "clock",
+    "diverting_stem": "Hol"
+  },
+  "rd_domain": {
+    "scores": {
+      "structure_tension": 7,
+      "character_agency": 6,
+      "voice_originality": 8,
+      "craft": 8,
+      "genre_promise": 7,
+      "overall": 7,
+      "boldness_note": "Bets entirely on perceptual interiority and environmental accumulation over plot movement \u2014 a slow-burn gamble the prose voice mostly wins."
+    },
+    "time": 166.31686280015856,
+    "word_count": 1593,
+    "first_100_chars": "# Chapter Three: Citation\n\nThe graph had been wrong for eleven minutes before Reeve understood why i",
+    "domain_primes": [
+      "surveillance",
+      "witness",
+      "consciousness"
+    ]
+  }
+}

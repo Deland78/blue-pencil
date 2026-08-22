@@ -1,0 +1,62 @@
+name: PR Checks
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+jobs:
+  backend-checks:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install backend deps
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          # Test-only deps not pinned in requirements.txt: httpx backs Starlette's
+          # TestClient (imported in tests/conftest.py); pytest-asyncio drives the
+          # @pytest.mark.asyncio tests and anyio the @pytest.mark.anyio ones;
+          # pytest-mock provides the `mocker` fixture.
+          # Pin ruff: it is unpinned upstream, and 0.16.0 expanded the DEFAULT
+          # rule set (UP/I/B/BLE/… now on without an explicit `select`), turning
+          # a green tree into 1450 findings. 0.15.22 is the last-green baseline
+          # (matches backend/ruff.toml's intent). Bump deliberately, not by drift.
+          pip install "ruff==0.15.22" pytest pytest-asyncio pytest-mock anyio httpx
+
+      - name: Lint (ruff)
+        run: ruff check .
+
+      - name: Unit tests
+        # Scope to unit tests (integration/e2e need live MongoDB + servers). The
+        # `legacy` marker excludes pre-existing failures in retired code
+        # (see tests/conftest.py).
+        run: pytest tests/unit -q -m "not legacy"
+
+  frontend-checks:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install frontend deps
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Build
+        run: npm run build

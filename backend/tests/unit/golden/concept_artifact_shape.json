@@ -1,0 +1,112 @@
+{
+  "antagonistic_force_map": "str",
+  "approved": "bool",
+  "chapter_breakdown": [
+    {
+      "chapter_range": "str",
+      "description": "str",
+      "title": "str"
+    }
+  ],
+  "characters": [
+    {
+      "bio": "str",
+      "goals": "str",
+      "internal_conflict": "str",
+      "key_traits": [
+        "str"
+      ],
+      "name": "str",
+      "role": "str"
+    }
+  ],
+  "concept": "str",
+  "context_usage": {
+    "percent": "float",
+    "tokens_k": "int",
+    "warning": "bool"
+  },
+  "core_concept": {
+    "central_conflict": "str",
+    "core_promise": "str",
+    "thematic_question": "str"
+  },
+  "draft_review": {
+    "issues": [],
+    "overall_rating": "int",
+    "per_criterion_scores": {},
+    "persona_used": "str",
+    "recommend_rewrite": "bool",
+    "rewrite_priorities": [],
+    "strengths": [
+      "str"
+    ],
+    "summary": "str"
+  },
+  "editor_review": {
+    "issues": [],
+    "overall_rating": "int",
+    "per_criterion_scores": {},
+    "persona_used": "str",
+    "recommend_rewrite": "bool",
+    "rewrite_priorities": [],
+    "strengths": [
+      "str"
+    ],
+    "summary": "str"
+  },
+  "ending_type": "str",
+  "estimated_chapter_count": "int",
+  "iterations_completed": "int",
+  "jazz_transcript": [
+    {
+      "editor": "str",
+      "round": "int",
+      "writer": "str"
+    }
+  ],
+  "original_drafts": {
+    "characters": [
+      {
+        "content": "str",
+        "name": "str",
+        "phases": [
+          "str"
+        ]
+      }
+    ],
+    "story_arc": [
+      {
+        "content": "str",
+        "phases": [
+          "str"
+        ]
+      }
+    ],
+    "world_building": [
+      {
+        "content": "str",
+        "phases": [
+          "str"
+        ]
+      }
+    ]
+  },
+  "raw_revised": "str",
+  "stakes_ladder": [
+    {
+      "description": "str",
+      "level": "str"
+    }
+  ],
+  "status": "str",
+  "story_arc": "str",
+  "world_building": {
+    "core_rules": [
+      "str"
+    ],
+    "description": "str",
+    "power_structure": "str",
+    "society_and_culture": "str"
+  }
+}

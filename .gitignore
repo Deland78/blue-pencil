@@ -1,0 +1,67 @@
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+backend/app/agents/__pycache__/orchestrator.cpython-313.pyc
+backend/app/agents/__pycache__/story_writer.cpython-313.pyc
+backend/app/routers/__pycache__/agents.cpython-313.pyc
+backend/app/core/__pycache__/config.cpython-313.pyc
+backend/app/models/__pycache__/project.cpython-313.pyc
+.Python
+env/
+venv/
+.env
+.venv
+env.bak/
+venv.bak/
+
+# Logs and debug output
+*.log
+request_log.txt
+backend/request_log.txt
+test_output*.txt
+agent_error.txt
+debug_output.txt
+backend_e2e.log
+
+# Images
+*.png
+
+# IDE
+.vscode/
+.idea/
+
+# Claude Code: share settings/hooks/skills, keep local + runtime state private
+.claude/*
+!.claude/settings.json
+!.claude/hooks/
+!.claude/skills/
+
+# Windows artifacts
+nul
+
+# DB
+chroma_db/
+backend/chroma_db/chroma.sqlite3
+
+# Eval logs
+backend/eval_logs/
+
+# Traces
+backend/traces/
+traces/
+
+# Generated diffs
+diffs/
+node_modules/
+# Stray root-level npm files only — NOT frontend/package.json (which is tracked).
+/package-lock.json
+.superpowers/
+/package.json
+
+# Personal writing samples (not for repo)
+writing-samples/
+writing/
+Towards end-to-end automation of AI.pdf
+RESEARCHED best resources for learning prose craft through annotated examples.md
+.playwright-mcp/

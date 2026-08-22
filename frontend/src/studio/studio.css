@@ -1,0 +1,869 @@
+/* ============================================================
+   Ghost Writer 2.0 — Studio (Phase 5, Task V8)
+   The workshop behind the desk: house style (Rules & Examples),
+   routing (Models), and the receipt for every AI call (Ledger).
+
+   Everything here lives under .bp-root (StudioPage wraps it), so
+   the bp- ink/paper tokens and chrome (topbar, buttons, skeleton)
+   are all in scope. This file only adds Studio-specific surfaces.
+   ============================================================ */
+
+/* "← The desk" is now a button (it pops history rather than linking to a fixed
+   route — GW3.6 slice 7), so strip the default button chrome to match .bp-toplink. */
+.bp-toplink-btn {
+  background: none;
+  border: none;
+  cursor: pointer;
+  font: inherit;
+  line-height: inherit;
+}
+
+.bp-studio {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+.bp-studio-wrap {
+  max-width: 980px;
+  margin: 0 auto;
+  padding: 40px 40px 96px;
+  width: 100%;
+}
+
+/* ---------- panel switcher: three index tabs ---------- */
+.bp-studio-tabs {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 30px;
+  border-bottom: 1px solid var(--bp-ink-line);
+  padding-bottom: 0;
+}
+.bp-studio-tab {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  text-align: left;
+  padding: 12px 18px 14px;
+  border: 1px solid transparent;
+  border-bottom: none;
+  border-radius: 6px 6px 0 0;
+  color: var(--bp-ink-text-dim);
+  position: relative;
+  top: 1px;
+  transition: color .15s ease, background .15s ease;
+}
+.bp-studio-tab:hover {
+  color: var(--bp-paper);
+}
+.bp-studio-tab-label {
+  font-family: var(--bp-serif-display);
+  font-size: 21px;
+  line-height: 1.05;
+  letter-spacing: .01em;
+}
+.bp-studio-tab-note {
+  font-family: var(--bp-mono);
+  font-size: 10px;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  color: var(--bp-ink-text-faint);
+}
+.bp-studio-tab-on {
+  color: var(--bp-paper);
+  background: var(--bp-ink-1);
+  border-color: var(--bp-ink-line);
+  box-shadow: inset 0 2px 0 var(--bp-blue);
+}
+.bp-studio-tab-on .bp-studio-tab-note {
+  color: var(--bp-blue-ink);
+}
+
+/* ---------- panel frame ---------- */
+.bp-studio-panel {
+  display: flex;
+  flex-direction: column;
+}
+.bp-studio-head {
+  margin-bottom: 22px;
+}
+.bp-studio-head h2 {
+  font-family: var(--bp-serif-display);
+  font-weight: 400;
+  font-size: 32px;
+  color: var(--bp-paper);
+  margin: 0;
+}
+.bp-studio-lede {
+  margin: 8px 0 0;
+  font-size: 13.5px;
+  color: var(--bp-ink-text-dim);
+  line-height: 1.6;
+  max-width: 62ch;
+}
+.bp-studio-section {
+  margin-top: 26px;
+}
+.bp-rules-filter {
+  margin-top: 14px;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.bp-studio-subhead {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-family: var(--bp-mono);
+  font-size: 11px;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  color: var(--bp-ink-text-faint);
+  padding-bottom: 10px;
+  margin-bottom: 12px;
+  border-bottom: 1px solid var(--bp-ink-line);
+}
+.bp-studio-sub-note {
+  flex: 1;
+  text-transform: none;
+  letter-spacing: 0;
+  font-family: var(--bp-sans);
+  font-size: 11.5px;
+  color: var(--bp-ink-text-faint);
+  font-style: italic;
+}
+.bp-studio-subhead .bp-btn {
+  margin-left: auto;
+}
+
+/* ---------- shared states ---------- */
+.bp-studio-skel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px 2px;
+}
+.bp-studio-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  text-align: center;
+  padding: 40px 20px;
+  border: 1px dashed var(--bp-ink-line);
+  border-radius: 6px;
+  color: var(--bp-ink-text-dim);
+}
+.bp-studio-empty-mark {
+  font-family: var(--bp-serif-display);
+  font-size: 34px;
+  color: var(--bp-ink-text-faint);
+  line-height: 1;
+}
+.bp-studio-empty p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.6;
+  max-width: 42ch;
+}
+.bp-studio-error {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 16px 18px;
+  border: 1px solid rgba(212, 85, 58, .3);
+  border-left: 3px solid var(--bp-red);
+  border-radius: 6px;
+  background: rgba(212, 85, 58, .05);
+}
+.bp-studio-error-lead {
+  margin: 0;
+  font-family: var(--bp-serif-body);
+  font-size: 15px;
+  color: var(--bp-paper);
+}
+.bp-studio-error .bp-detail {
+  margin: 0;
+}
+.bp-studio-row-error {
+  margin: 6px 0 0;
+  font-size: 12px;
+  color: var(--bp-red-soft);
+}
+
+/* ---------- controls ---------- */
+.bp-studio-select,
+.bp-studio-input,
+.bp-studio-textarea {
+  background: var(--bp-ink-0);
+  border: 1px solid var(--bp-ink-line);
+  color: var(--bp-ink-text);
+  border-radius: var(--bp-r);
+  padding: 7px 10px;
+  font-size: 12.5px;
+  font-family: var(--bp-sans);
+  transition: border-color .15s ease;
+}
+.bp-studio-select:focus,
+.bp-studio-input:focus,
+.bp-studio-textarea:focus {
+  outline: none;
+  border-color: var(--bp-blue);
+}
+.bp-studio-select:disabled,
+.bp-studio-input:disabled {
+  opacity: .5;
+  cursor: default;
+}
+.bp-studio-textarea {
+  width: 100%;
+  resize: vertical;
+  line-height: 1.55;
+}
+.bp-studio-num {
+  width: 76px;
+}
+/* Hard-constraint toggle: native checkbox (the check glyph is the state cue —
+   never hue alone) + a plain-language label, sitting on its own row. */
+.bp-studio-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 2px;
+  cursor: pointer;
+  user-select: none;
+}
+.bp-studio-checkbox {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 15px;
+  height: 15px;
+  flex: 0 0 auto;
+  margin: 0;
+  border: 1px solid var(--bp-ink-line);
+  border-radius: 3px;
+  background: var(--bp-ink-0);
+  display: grid;
+  place-content: center;
+  transition: border-color .15s ease, background .15s ease;
+  cursor: pointer;
+}
+.bp-studio-checkbox::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  transform: scale(0);
+  transition: transform .12s ease;
+  /* A solid tick, so the checked state reads by shape, not only by color. */
+  clip-path: polygon(14% 46%, 0 60%, 40% 100%, 100% 20%, 86% 8%, 38% 72%);
+  background: var(--bp-paper);
+}
+.bp-studio-checkbox:checked {
+  background: var(--bp-blue);
+  border-color: var(--bp-blue);
+}
+.bp-studio-checkbox:checked::before {
+  transform: scale(1);
+}
+.bp-studio-checkbox:focus-visible {
+  outline: 2px solid var(--bp-blue);
+  outline-offset: 2px;
+}
+.bp-studio-check-label {
+  font-family: var(--bp-sans);
+  font-size: 12px;
+  color: var(--bp-ink-text-dim);
+}
+.bp-studio-btn {
+  padding: 7px 14px;
+  font-size: 12px;
+}
+.bp-studio-btn:disabled {
+  opacity: .45;
+  cursor: default;
+}
+.bp-studio-linkbtn {
+  font-family: var(--bp-sans);
+  font-size: 11.5px;
+  color: var(--bp-ink-text-dim);
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+  padding: 2px 0;
+}
+.bp-studio-linkbtn:hover:not(:disabled) {
+  color: var(--bp-paper);
+}
+.bp-studio-linkbtn:disabled {
+  opacity: .5;
+  cursor: default;
+}
+.bp-studio-del:hover:not(:disabled) {
+  color: var(--bp-red-soft);
+}
+.bp-studio-chip {
+  font-family: var(--bp-mono);
+  font-size: 9.5px;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  padding: 2px 8px;
+  border-radius: 99px;
+  border: 1px solid var(--bp-ink-line);
+  color: var(--bp-ink-text-dim);
+  white-space: nowrap;
+}
+.bp-chip-score {
+  color: var(--bp-gold);
+  border-color: rgba(201, 162, 75, .4);
+}
+/* Hard-constraint badge — enforced at draft time. Colourblind-safe: the ⛓ glyph
+   + the words "hard constraint" carry the meaning; the tint only reinforces it. */
+.bp-rule-hard {
+  color: var(--bp-blue);
+  border-color: rgba(74, 124, 196, .45);
+  text-transform: none;
+  letter-spacing: .04em;
+}
+.bp-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+.bp-studio-form {
+  background: var(--bp-ink-1);
+  border: 1px solid var(--bp-ink-line);
+  border-radius: 6px;
+  padding: 14px;
+  margin-bottom: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.bp-studio-form-row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+/* ---------- Models panel ---------- */
+.bp-model-rows {
+  display: flex;
+  flex-direction: column;
+}
+.bp-model-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 4px;
+  border-bottom: 1px solid var(--bp-ink-line);
+}
+.bp-model-wf {
+  flex: 1;
+  min-width: 190px;
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  font-family: var(--bp-mono);
+  font-size: 12.5px;
+  color: var(--bp-ink-text);
+}
+.bp-model-override-badge {
+  font-family: var(--bp-mono);
+  font-size: 8.5px;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: var(--bp-blue-ink);
+  border: 1px solid rgba(58, 102, 196, .4);
+  border-radius: 99px;
+  padding: 1px 7px;
+}
+.bp-model-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.bp-managed {
+  margin-top: 30px;
+}
+.bp-managed-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 12px;
+  padding: 11px 4px;
+  border-bottom: 1px dashed var(--bp-ink-line);
+}
+.bp-managed-row .bp-model-wf {
+  color: var(--bp-ink-text-dim);
+  flex: none;
+  min-width: 190px;
+}
+.bp-managed-desc {
+  flex: 1;
+  min-width: 220px;
+  font-size: 12px;
+  color: var(--bp-ink-text-faint);
+  line-height: 1.5;
+}
+
+/* Advisory row info (b) — a subtle superscript ⓘ next to the step name that
+   reveals a small tooltip card on hover/focus. The tooltip stays in the DOM
+   (visually hidden, not display:none) so aria-describedby reaches it. */
+.bp-model-info-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  margin-left: -3px;
+  transform: translateY(-1px); /* a hint of superscript against the name */
+}
+.bp-model-info {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 15px;
+  height: 15px;
+  padding: 0;
+  margin: 0;
+  font-size: 11px;
+  line-height: 1;
+  color: var(--bp-ink-text-faint);
+  background: transparent;
+  border: 0;
+  border-radius: 99px;
+  cursor: help;
+  transition: color .12s ease;
+}
+.bp-model-info:hover,
+.bp-model-info:focus-visible {
+  color: var(--bp-blue-ink);
+}
+.bp-model-info:focus-visible {
+  outline: 2px solid var(--bp-blue);
+  outline-offset: 2px;
+}
+.bp-model-tip {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  z-index: 20;
+  width: max-content;
+  max-width: 260px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 9px 11px;
+  background: var(--bp-ink-2);
+  border: 1px solid var(--bp-ink-line);
+  border-radius: 6px;
+  box-shadow: 0 12px 32px -14px rgba(0, 0, 0, .75);
+  /* Present but hidden until hover/focus — never display:none (a11y). */
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translateX(-50%) translateY(3px);
+  transition: opacity .12s ease, transform .12s ease, visibility .12s;
+}
+.bp-model-info-wrap:hover .bp-model-tip,
+.bp-model-info:focus-visible + .bp-model-tip {
+  opacity: 1;
+  visibility: visible;
+  transform: translateX(-50%) translateY(0);
+}
+.bp-model-tip-desc {
+  font-family: var(--bp-sans);
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--bp-ink-text);
+}
+.bp-model-tip-rec {
+  font-family: var(--bp-mono);
+  font-size: 10.5px;
+  letter-spacing: .02em;
+  color: var(--bp-ink-text-dim);
+}
+
+/* ---------- Rules panel ---------- */
+.bp-rule-list,
+.bp-example-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.bp-rule-row {
+  background: var(--bp-ink-1);
+  border: 1px solid var(--bp-ink-line);
+  border-radius: 6px;
+  padding: 13px 15px;
+}
+.bp-rule-text {
+  margin: 0 0 9px;
+  font-family: var(--bp-serif-body);
+  font-size: 14.5px;
+  line-height: 1.55;
+  color: var(--bp-ink-text);
+}
+.bp-rule-meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.bp-rule-counter {
+  font-family: var(--bp-mono);
+  font-size: 10.5px;
+  color: var(--bp-ink-text-faint);
+  letter-spacing: .02em;
+}
+.bp-retire-hint {
+  font-family: var(--bp-mono);
+  font-size: 9.5px;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: var(--bp-amber);
+  border: 1px solid rgba(176, 127, 46, .45);
+  background: rgba(176, 127, 46, .08);
+  border-radius: 99px;
+  padding: 1px 8px;
+}
+.bp-rule-meta .bp-studio-del,
+.bp-example-meta .bp-studio-del {
+  margin-left: auto;
+}
+.bp-example-row {
+  background: var(--bp-ink-1);
+  border: 1px solid var(--bp-ink-line);
+  border-radius: 6px;
+  padding: 13px 15px;
+}
+.bp-example-passage {
+  margin: 0 0 9px;
+  padding-left: 12px;
+  border-left: 2px solid var(--bp-ink-line);
+  font-family: var(--bp-serif-body);
+  font-style: italic;
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: var(--bp-ink-text-dim);
+}
+.bp-example-meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.bp-example-note {
+  font-size: 12px;
+  color: var(--bp-ink-text-dim);
+}
+
+/* ---------- Ledger panel ---------- */
+.bp-ledger-filters {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+  padding: 12px 14px;
+  background: var(--bp-ink-1);
+  border: 1px solid var(--bp-ink-line);
+  border-radius: 6px;
+  margin-bottom: 8px;
+}
+.bp-ledger-filters .bp-studio-input {
+  min-width: 130px;
+}
+.bp-ledger-filters .bp-studio-btn {
+  margin-left: 0;
+}
+.bp-ledger-filters .bp-ledger-export {
+  margin-left: auto;
+}
+.bp-ledger-table {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--bp-ink-line);
+  border-radius: 6px;
+  overflow: hidden;
+  margin-top: 8px;
+}
+.bp-ledger-hrow {
+  display: grid;
+  grid-template-columns: 1.4fr 1.3fr 1.3fr 1.4fr .7fr .6fr .6fr .9fr .8fr 1fr;
+  gap: 10px;
+  padding: 9px 14px;
+  font-family: var(--bp-mono);
+  font-size: 9.5px;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: var(--bp-ink-text-faint);
+  background: var(--bp-ink-2);
+  border-bottom: 1px solid var(--bp-ink-line);
+}
+/* Clickable sort headers (In / Out / Cost). Reset the button chrome and inherit
+   the micro-header type so they sit flush with the inert header spans, then add a
+   resting affordance (dotted underline) + a focus ring. Colourblind-safe: the
+   active direction is a glyph (▲/▼), never colour alone. */
+.bp-ledger-sortbtn {
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  color: inherit;
+  background: none;
+  border: none;
+  margin: 0;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+  text-align: left;
+  border-radius: 3px;
+  text-decoration: underline dotted;
+  text-decoration-color: var(--bp-ink-line);
+  text-underline-offset: 3px;
+  transition: color .12s ease, text-decoration-color .12s ease;
+}
+.bp-ledger-sortbtn:hover {
+  color: var(--bp-ink-text-dim);
+  text-decoration-color: var(--bp-ink-text-faint);
+}
+.bp-ledger-sortbtn.bp-sorted {
+  color: var(--bp-blue-ink);
+  text-decoration-color: var(--bp-blue);
+}
+.bp-ledger-sortbtn:focus-visible {
+  outline: 2px solid var(--bp-blue);
+  outline-offset: 2px;
+}
+.bp-ledger-sort-glyph {
+  font-size: 8.5px;
+  line-height: 1;
+}
+.bp-ledger-entry {
+  border-bottom: 1px solid var(--bp-ink-line);
+}
+.bp-ledger-entry:last-child {
+  border-bottom: none;
+}
+.bp-ledger-row {
+  display: grid;
+  grid-template-columns: 1.4fr 1.3fr 1.3fr 1.4fr .7fr .6fr .6fr .9fr .8fr 1fr;
+  gap: 10px;
+  width: 100%;
+  text-align: left;
+  padding: 10px 14px;
+  font-size: 12px;
+  color: var(--bp-ink-text);
+  align-items: center;
+  transition: background .15s ease;
+}
+.bp-ledger-row:hover {
+  background: var(--bp-ink-2);
+}
+.bp-ledger-row.bp-open {
+  background: var(--bp-ink-2);
+  box-shadow: inset 2px 0 0 var(--bp-blue);
+}
+.bp-ledger-row.bp-row-err {
+  box-shadow: inset 2px 0 0 var(--bp-red);
+}
+.bp-ledger-ts {
+  color: var(--bp-ink-text-dim);
+  font-size: 11px;
+}
+/* Story title column (UAT #4) — 2nd column; truncate long titles, full text on
+   hover via the title attr. Unresolved (deleted/legacy) rows read a dim dash. */
+.bp-ledger-story {
+  font-size: 11px;
+  color: var(--bp-ink-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bp-ledger-wf,
+.bp-ledger-model,
+.bp-ledger-tok,
+.bp-ledger-cache,
+.bp-ledger-cost {
+  font-family: var(--bp-mono);
+  font-size: 11px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bp-ledger-cache {
+  color: var(--bp-ink-text-dim);
+}
+.bp-ledger-cost {
+  color: var(--bp-gold);
+}
+.bp-ledger-effort {
+  font-family: var(--bp-mono);
+  font-size: 10.5px;
+  color: var(--bp-ink-text-dim);
+}
+.bp-ledger-outcome {
+  font-family: var(--bp-mono);
+  font-size: 10px;
+  color: var(--bp-ink-text-dim);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+/* good/bad badge — colourblind-safe: a glyph + text carries the meaning, colour
+   is redundant; the "bad" badge also uses a dashed border as a non-hue cue. */
+.bp-ledger-label-badge {
+  font-family: var(--bp-mono);
+  font-size: 9.5px;
+  padding: 0 5px;
+  border-radius: 3px;
+  border: 1px solid var(--bp-ink-line);
+  white-space: nowrap;
+}
+.bp-ledger-label-badge.bp-label-good {
+  color: var(--bp-teal);
+  border-color: var(--bp-teal);
+}
+.bp-ledger-label-badge.bp-label-bad {
+  color: var(--bp-red);
+  border-color: var(--bp-red);
+  border-style: dashed;
+}
+/* search match snippet — spans the row width under the button */
+.bp-ledger-snippet {
+  margin: 0;
+  padding: 4px 14px 8px;
+  font-family: var(--bp-mono);
+  font-size: 10.5px;
+  line-height: 1.5;
+  color: var(--bp-ink-text-dim);
+  word-break: break-word;
+}
+.bp-ledger-snippet mark {
+  background: rgba(201, 162, 75, 0.28);
+  color: var(--bp-ink-text);
+  border-radius: 2px;
+}
+/* annotation editor (label / category / feedback) */
+.bp-ledger-annotate {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  background: var(--bp-ink-1);
+  border: 1px solid var(--bp-ink-line);
+  border-radius: 4px;
+}
+.bp-ledger-annotate-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.bp-ledger-annotate-h {
+  font-family: var(--bp-mono);
+  font-size: 9.5px;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: var(--bp-blue-ink);
+  min-width: 84px;
+}
+.bp-ledger-labelbtn {
+  font-family: var(--bp-mono);
+  font-size: 11px;
+  padding: 4px 12px;
+  border-radius: 4px;
+  border: 1px solid var(--bp-ink-line);
+  background: var(--bp-ink-0);
+  color: var(--bp-ink-text-dim);
+  cursor: pointer;
+  transition: all .12s ease;
+}
+.bp-ledger-labelbtn.bp-active[data-label="good"] {
+  color: var(--bp-teal);
+  border-color: var(--bp-teal);
+  background: var(--bp-teal-wash);
+}
+.bp-ledger-labelbtn.bp-active[data-label="bad"] {
+  color: var(--bp-red);
+  border-color: var(--bp-red);
+  border-style: dashed;
+  background: var(--bp-red-wash);
+}
+.bp-ledger-feedback {
+  flex: 1;
+  min-width: 200px;
+  min-height: 48px;
+  resize: vertical;
+  font-family: var(--bp-serif-body, inherit);
+  font-size: 12.5px;
+  line-height: 1.5;
+  padding: 7px 9px;
+  background: var(--bp-ink-0);
+  border: 1px solid var(--bp-ink-line);
+  border-radius: 4px;
+  color: var(--bp-ink-text);
+}
+.bp-ledger-annotate-save {
+  align-self: flex-start;
+}
+.bp-ledger-detail {
+  padding: 12px 16px 16px;
+  background: var(--bp-ink-0);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.bp-ledger-block-h {
+  font-family: var(--bp-mono);
+  font-size: 9.5px;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: var(--bp-blue-ink);
+  margin-bottom: 5px;
+}
+.bp-ledger-pre {
+  margin: 0;
+  padding: 10px 12px;
+  background: var(--bp-ink-1);
+  border: 1px solid var(--bp-ink-line);
+  border-radius: 4px;
+  font-family: var(--bp-mono);
+  font-size: 11.5px;
+  line-height: 1.6;
+  color: var(--bp-ink-text);
+  white-space: pre-wrap;
+  word-break: break-word;
+  max-height: 40vh;
+  overflow-y: auto;
+}
+.bp-ledger-pager {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 14px;
+}
+.bp-ledger-pageinfo {
+  flex: 1;
+  text-align: center;
+  font-family: var(--bp-mono);
+  font-size: 11px;
+  color: var(--bp-ink-text-faint);
+}
+
+@media (max-width: 720px) {
+  .bp-studio-wrap { padding: 28px 20px 80px; }
+  .bp-ledger-hrow { display: none; }
+  .bp-ledger-row {
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+}

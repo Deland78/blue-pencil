@@ -1,0 +1,203 @@
+/*
+ * Selection toolbar + quote tray styles (GW3 Phase 1, "The Desk", Task 6).
+ *
+ * Ported from the prototype's `.seltool` / `.qchip` / `.quote-tray` rules onto
+ * the desk's `--bp-*` design tokens (they cascade from `.bp-root`). Prefixed
+ * `bp-` and scoped to these components so nothing here can collide with the
+ * legacy Tailwind surface or the parallel Task-5/Task-7 work.
+ *
+ * Colour discipline: vermillion (--bp-red) and blue (--bp-blue / --bp-blue-ink)
+ * only — no green, no dark red, and every colour reinforces a text label rather
+ * than being the sole signal (colour-blind safe).
+ */
+
+/* ---------- selection toolbar (the red-pencil popover) ---------- */
+.bp-seltool {
+  /* Sits BELOW the History dock + scrim (z 70/71): when History opens it must
+     be covered (and WorkspacePage also clears the selection). Still above the
+     galley/table content, which live at z 0–2. */
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+  background: var(--bp-ink-2);
+  border: 1px solid var(--bp-ink-line);
+  border-radius: 8px;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.6);
+  animation: bp-seltool-pop 0.12s ease;
+}
+
+@keyframes bp-seltool-pop {
+  from {
+    opacity: 0;
+    transform: translateY(5px) scale(0.97);
+  }
+}
+
+.bp-seltool-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 11px;
+  border-radius: 5px;
+  font-family: var(--bp-sans);
+  font-size: 12px;
+  color: var(--bp-ink-text);
+  white-space: nowrap;
+  transition: background 0.14s ease, color 0.14s ease;
+}
+
+.bp-seltool-btn:hover {
+  background: var(--bp-ink-3);
+  color: var(--bp-paper);
+}
+
+/* Primary verb — the blue pencil leads. */
+.bp-seltool-btn.primary {
+  color: var(--bp-blue-ink);
+  font-weight: 600;
+}
+
+.bp-seltool-btn.primary:hover {
+  background: var(--bp-ink-3);
+  color: var(--bp-blue-ink);
+}
+
+.bp-seltool-mark {
+  font-family: var(--bp-serif-body);
+  font-style: italic;
+  opacity: 0.9;
+}
+
+.bp-seltool-sep {
+  align-self: stretch;
+  width: 1px;
+  margin: 3px;
+  background: var(--bp-ink-line);
+}
+
+.bp-seltool-btn:focus-visible {
+  outline: 2px solid var(--bp-blue-ink);
+  outline-offset: 1px;
+}
+
+/* Disabled primary verb — the tray is full. A real disabled control with a
+   visible dimmed state (its title/aria-label carry the reason), never a dead
+   button. */
+.bp-seltool-btn.bp-disabled,
+.bp-seltool-btn:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+.bp-seltool-btn.bp-disabled:hover,
+.bp-seltool-btn:disabled:hover {
+  background: transparent;
+  color: var(--bp-blue-ink);
+}
+
+/* ---------- quote tray (fragments on the table) ---------- */
+.bp-quote-tray {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-bottom: 9px;
+}
+
+.bp-qchip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  padding: 6px 9px 6px 10px;
+  background: var(--bp-paper);
+  color: var(--bp-paper-text);
+  border-radius: var(--bp-r);
+  /* Blue pencil edge by default (writer / AI / canon sources). */
+  border-left: 3px solid var(--bp-blue);
+  box-shadow: 0 6px 16px -8px rgba(0, 0, 0, 0.6);
+  animation: bp-qchip-slipin 0.2s ease;
+}
+
+/* Editor-authored sources wear the vermillion red-pencil edge. */
+.bp-qchip.editor-src {
+  border-left-color: var(--bp-red);
+}
+
+@keyframes bp-qchip-slipin {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+/* "Already on the table" — the writer re-brought a fragment; pulse the existing
+   chip instead of adding a duplicate. A brief blue-pencil ring + lift. */
+.bp-qchip-flash {
+  animation: bp-qchip-flash 0.6s ease;
+}
+
+@keyframes bp-qchip-flash {
+  0% {
+    box-shadow: 0 0 0 0 var(--bp-blue);
+  }
+  30% {
+    box-shadow: 0 0 0 3px var(--bp-blue);
+    transform: translateY(-1px);
+  }
+  100% {
+    box-shadow: 0 6px 16px -8px rgba(0, 0, 0, 0.6);
+  }
+}
+
+.bp-qchip-body {
+  min-width: 0; /* let the snippet ellipsis engage inside a flex row */
+}
+
+.bp-qsrc {
+  font-family: var(--bp-mono);
+  font-size: 8.5px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--bp-paper-text-dim);
+}
+
+.bp-qtext {
+  max-width: 340px;
+  overflow: hidden;
+  font-family: var(--bp-serif-body);
+  font-style: italic;
+  font-size: 12.5px;
+  line-height: 1.35;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.bp-qx {
+  flex: none;
+  padding: 0 2px;
+  font-family: var(--bp-mono);
+  font-size: 12px;
+  color: var(--bp-paper-text-dim);
+  transition: color 0.14s ease;
+}
+
+.bp-qx:hover {
+  color: var(--bp-red);
+}
+
+.bp-qx:focus-visible {
+  outline: 2px solid var(--bp-red);
+  outline-offset: 1px;
+  border-radius: 2px;
+}
+
+/* Respect reduced-motion: no slide/pop for readers who ask for calm. */
+@media (prefers-reduced-motion: reduce) {
+  .bp-seltool,
+  .bp-qchip,
+  .bp-qchip-flash {
+    animation: none;
+  }
+}
