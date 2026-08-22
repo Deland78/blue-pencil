@@ -5,11 +5,15 @@ set -e
 
 # Create/activate venv
 if [ ! -d ".venv" ]; then
-    echo "Creating virtual environmen.."
+    echo "Creating virtual environment..."
     python3 -m venv .venv
 fi
 
-source .venv/bin/activate
+if [ -f ".venv/Scripts/activate" ]; then
+    source .venv/Scripts/activate  # Windows (venv layout even under Git Bash)
+else
+    source .venv/bin/activate      # macOS/Linux
+fi
 
 # Check if backend .env is configured
 if [ ! -f "backend/.env" ]; then

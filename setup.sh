@@ -21,7 +21,11 @@ if [ ! -d ".venv" ]; then
 fi
 
 echo "Activating virtual environment..."
-source .venv/bin/activate
+if [ -f ".venv/Scripts/activate" ]; then
+    source .venv/Scripts/activate  # Windows (venv layout even under Git Bash)
+else
+    source .venv/bin/activate      # macOS/Linux
+fi
 
 # Install backend dependencies
 echo ""

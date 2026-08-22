@@ -756,7 +756,7 @@ function WorkspaceBody({ projectId: id }: { projectId: string }) {
     <div className="bp-root">
       <header className="bp-topbar">
         <Link to="/" className="bp-wordmark">
-          Ghost&nbsp;Writer <span className="bp-tick">{APP_VERSION}</span>
+          Blue&nbsp;Pencil <span className="bp-tick">{APP_VERSION}</span>
         </Link>
         <span className="bp-crumb">
           <Link to="/" className="bp-toplink bp-toplink-nav">Library</Link>

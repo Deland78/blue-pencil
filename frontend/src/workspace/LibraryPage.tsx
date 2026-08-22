@@ -189,7 +189,7 @@ export function LibraryPage() {
     <div className="bp-root">
       <header className="bp-topbar">
         <Link to="/" className="bp-wordmark">
-          Ghost&nbsp;Writer <span className="bp-tick">{APP_VERSION}</span>
+          Blue&nbsp;Pencil <span className="bp-tick">{APP_VERSION}</span>
         </Link>
         <span className="bp-spacer" />
         <Link to="/studio" className="bp-toplink">Config</Link>
