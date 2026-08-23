@@ -51,11 +51,14 @@ Standing rule for every wave: no dead controls (a rendered button always acts or
 ### GW 3.0 orchestration structure (user decision 2026-07-10)
 
 Fable (main session) = Product Manager / Advisor / Reviewer — sets briefs, reviews the
-Orchestrator's work, never delegates its own review. The `gw3-orchestrator` project agent
-(`.claude/agents/gw3-orchestrator.md`, Opus 4.8 @ xhigh) executes design/build/test briefs by
-delegating to ≤8 parallel subagents, choosing opus/sonnet/haiku per task by its own judgment,
-and reviews 100% of subagent output before reporting back with evidence. Chain: Fable reviews
-Orchestrator; Orchestrator reviews workers.
+Orchestrator's work, never delegates its own review. The `gw3-orchestrator` project agent is
+designed to execute design/build/test briefs (Opus 4.8 @ xhigh) by delegating to ≤8 parallel
+subagents, choosing opus/sonnet/haiku per task by its own judgment, and reviewing 100% of
+subagent output before reporting back with evidence. Chain: Fable reviews Orchestrator;
+Orchestrator reviews workers.
+
+**Status:** not yet scaffolded — create `.claude/agents/gw3-orchestrator.md` before relying on
+this delegation pattern.
 
 ## Code Style
 
