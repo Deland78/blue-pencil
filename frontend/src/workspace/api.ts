@@ -513,7 +513,7 @@ export interface Job {
   /** The writer asked for a cancel; the worker has not stopped yet. */
   cancel_requested?: boolean;
   params?: Record<string, unknown>;
-  /** The target's return value, once terminal (e.g. a story.expand ExpandResult). */
+  /** The target's return value, once terminal (shape depends on `type`). */
   result?: unknown;
 }
 
@@ -529,8 +529,8 @@ export interface ListJobsOptions {
 
 /**
  * List this project's jobs, newest first. Optional server-side filters narrow
- * by type/status and cap the count — a doc that only needs the newest done
- * expand (ContinuityDoc) fetches one row instead of the whole history. Callers
+ * by type/status and cap the count — a caller that
+ * only needs the newest done row fetches one instead of the whole history. Callers
  * still sort/filter defensively client-side in case the backend ignores them.
  */
 export function listJobs(projectId: string, options: ListJobsOptions = {}): Promise<Job[]> {
@@ -1073,20 +1073,6 @@ export interface ContinuityReport {
   flags: ContinuityFlag[];
   repairs_applied: string[];
   ambiguous: ContinuityFlag[];
-}
-
-/** The persisted result of a `story.expand` job (backend story_expand §1.3). */
-export interface ExpandResult {
-  beat_id: string;
-  block_ids: string[];
-  draft_pre_gate: string;
-  text: string;
-  continuity: ContinuityReport;
-  context: {
-    canon_fact_ids: string[];
-    voice_anchor_ids: string[];
-    beat_id: string;
-  };
 }
 
 function storyPath(projectId: string, suffix = ''): string {

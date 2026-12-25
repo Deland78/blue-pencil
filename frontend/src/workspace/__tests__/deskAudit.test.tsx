@@ -148,10 +148,9 @@ describe('desk audit (GW3 P1 DM5)', () => {
     // Assert on the state's data-testid, NOT its copy — so wording edits (the
     // honest empty-state rewrites) never break this structural audit.
     // The manuscript AND concept empty states live in the shared DocEditor core
-    // (the Placeholder copy) — the three read-only galley docs + table each ship
+    // (the Placeholder copy) — the read-only galley docs + table each ship
     // their own empty-state testid:
     expect(get('galley/LetterDoc.tsx')).toMatch(/data-testid="bp-letter-empty"/);
-    expect(get('galley/ContinuityDoc.tsx')).toMatch(/data-testid="bp-continuity-empty"/);
     expect(get('galley/CanonBookDoc.tsx')).toMatch(/data-testid="bp-canon-empty"/);
     // Phase 2 removed the "table is being set" hint; the table's first-run
     // empty state is now its ships-an-empty-state marker.
@@ -174,7 +173,6 @@ describe('desk audit (GW3 P1 DM5)', () => {
     // suffix). The concept + manuscript are DocEditors (core states), not here:
     for (const [f, prefix] of [
       ['galley/LetterDoc.tsx', 'bp-letter'],
-      ['galley/ContinuityDoc.tsx', 'bp-continuity'],
       ['galley/CanonBookDoc.tsx', 'bp-canon'],
       ['table/TablePane.tsx', 'bp-table'],
     ] as const) {

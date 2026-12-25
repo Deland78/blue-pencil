@@ -1,7 +1,7 @@
 /**
  * ContinuitySlip (GW 3.4 canon crosscheck, Task 7) — the crosscheck result as a
  * read-only paper slip on the desk. Renders straight from the turn payload (no
- * fetch), mirroring the galley ContinuityDoc's section structure. CVD-safe: the
+ * fetch), grouped into word-labeled sections. CVD-safe: the
  * sections are WORD-labeled (Conflicts / Your call), hue only a redundant second
  * signal. No decision buttons — a crosscheck is delivered, not decided.
  */

@@ -12,7 +12,7 @@
  */
 
 /** The documents that share the galley's one paper surface. */
-export type GalleyDoc = 'manuscript' | 'outline' | 'concept' | 'letter' | 'continuity' | 'canon';
+export type GalleyDoc = 'manuscript' | 'outline' | 'concept' | 'letter' | 'canon';
 
 /** Human labels for the galley docs; the tab strip + citation chips share these. */
 export const DOC_LABELS: Readonly<Record<GalleyDoc, string>> = {
@@ -20,7 +20,6 @@ export const DOC_LABELS: Readonly<Record<GalleyDoc, string>> = {
   outline: 'Outline',
   concept: 'Concept',
   letter: "Editor's Letter",
-  continuity: 'Continuity',
   canon: 'Canon',
 };
 

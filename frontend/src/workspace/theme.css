@@ -1138,9 +1138,8 @@
 }
 
 /* continuity slip — the canon-crosscheck result (GW 3.4). A paper slip on the
-   dark desk, rendered straight from the turn payload. It reuses the galley
-   ContinuityDoc's paper-scoped label/fact/quote/clean styles by carrying the
-   `bp-continuity-doc` class on its body, so the two reads can't drift. The
+   dark desk, rendered straight from the turn payload. Its label/fact/quote/clean
+   styles come from the `bp-continuity-doc` class it carries on its body. The
    section meaning is the WORD label (Conflicts / Your call); hue is redundant. */
 .bp-slip-continuity-body { padding: 6px 16px 10px; }
 .bp-slip-continuity-checked {

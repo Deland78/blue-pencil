@@ -136,13 +136,11 @@ function pollForTarget(
  * promise that resolves once the target is hit OR the wait times out.
  */
 export function runGotoCite(doc: string, refId: string, deps: GotoCiteDeps): Promise<void> {
-  if (!KNOWN_DOCS.has(doc)) return Promise.resolve();
-  // 'continuity' is no longer a navigable galley tab (UAT #11). Route any stray
-  // continuity citation to Canon (as ContinuitySlip already does) so the tab strip
-  // never lands on an off-strip doc — which would leave NO tab selected and no
-  // roving-tabindex entry point. The continuity ref won't match under Canon, so the
-  // scroll simply misses and the quiet onMiss notice fires.
+  // Older transcripts can cite 'continuity', which has no galley page. Route it to
+  // Canon (as ContinuitySlip does): the ref won't match there, so the scroll simply
+  // misses and the quiet onMiss notice fires.
   const resolvedDoc = doc === 'continuity' ? 'canon' : doc;
+  if (!KNOWN_DOCS.has(resolvedDoc)) return Promise.resolve();
   const galleyDoc = resolvedDoc as GalleyDoc;
   // Commit the tab flip to the DOM BEFORE scrolling — flushSync makes the
   // controlled setActiveDoc land synchronously (the restore path's invariant).
