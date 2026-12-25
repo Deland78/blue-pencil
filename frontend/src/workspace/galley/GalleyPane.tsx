@@ -27,6 +27,7 @@ import {
   useCallback,
   useEffect,
   useImperativeHandle,
+  lazy,
   useRef,
   useState,
   type KeyboardEvent,
@@ -37,7 +38,7 @@ import type { ReviewDetail } from '../api';
 import { DOC_LABELS, type GalleyDoc } from './docLabels';
 import { LetterDoc } from './LetterDoc';
 import { CanonBookDoc } from './CanonBookDoc';
-import { OutlineEditor } from './OutlineEditor';
+import { LazyScreen } from '../LazyScreen';
 import { ConceptDocEditor, type ConceptDocEditorHandle } from '../ConceptDocEditor';
 import { SearchBar } from '../search/SearchBar';
 import { useDomFind } from '../search/useDomFind';
@@ -45,6 +46,10 @@ import type { SearchCount } from '../search/searchPlugin';
 import type { ManuscriptSearchHandle } from '../ManuscriptEditor';
 
 export type { GalleyDoc };
+
+// The outline brings its own editor library; load it when the tab is first opened.
+const OutlineEditor = lazy(() =>
+  import('./OutlineEditor').then((m) => ({ default: m.OutlineEditor })));
 
 /**
  * The uniform find-&-replace controller the SearchBar drives, adapted from each
@@ -646,7 +651,9 @@ export const GalleyPane = forwardRef<GalleyPaneHandle, GalleyPaneProps>(function
               readonlyPanels.current.outline = el;
             }}
           >
-            <OutlineEditor projectId={projectId} />
+            <LazyScreen label="The outline">
+              <OutlineEditor projectId={projectId} />
+            </LazyScreen>
           </div>
         )}
 

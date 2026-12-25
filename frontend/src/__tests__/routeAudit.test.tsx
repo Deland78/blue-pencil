@@ -49,15 +49,15 @@ describe('route audit (V9)', () => {
     window.history.pushState({}, '', '/');
   });
 
-  it('calibration_route_redirects_to_studio', () => {
+  it('calibration_route_redirects_to_studio', async () => {
     visit('/calibration');
     // The redirect lands on Studio; the legacy CalibrationPage never renders.
-    expect(screen.getByTestId('studio-page')).toBeInTheDocument();
+    expect(await screen.findByTestId('studio-page')).toBeInTheDocument();
     expect(screen.queryByTestId('calibration-page')).toBeNull();
   });
 
-  it('studio_route_renders_studio', () => {
+  it('studio_route_renders_studio', async () => {
     visit('/studio');
-    expect(screen.getByTestId('studio-page')).toBeInTheDocument();
+    expect(await screen.findByTestId('studio-page')).toBeInTheDocument();
   });
 });

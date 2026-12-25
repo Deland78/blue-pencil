@@ -59,7 +59,8 @@ function resolveKey(fromKey: string, spec: string): string | null {
 function reachableFromRoutes(): Map<string, string> {
   const seen = new Map<string, string>();
   const queue: string[] = [APP_KEY];
-  const importRe = /(?:from|import)\s+['"](\.[^'"]+)['"]/g;
+  // Static imports, plus `import('./x')` — lazily loaded screens are routes too.
+  const importRe = /(?:from\s+|import\s+|import\()['"](\.[^'"]+)['"]/g;
   while (queue.length) {
     const key = queue.shift()!;
     if (seen.has(key)) continue;
@@ -100,6 +101,8 @@ describe('desk audit (GW3 P1 DM5)', () => {
     const keys = entries.map(([k]) => k);
     expect(keys).toContain('src/workspace/WorkspacePage.tsx');
     expect(keys).toContain('src/workspace/galley/GalleyPane.tsx');
+    expect(keys).toContain('src/workspace/galley/OutlineEditor.tsx');
+    expect(keys).toContain('src/studio/StudioPage.tsx');
     expect(keys).toContain('src/workspace/table/TablePane.tsx');
     // And the shell file list below actually found files (no vacuous pass).
     expect(SHELL_KEYS.length).toBeGreaterThanOrEqual(10);
@@ -291,10 +294,10 @@ describe('desk audit — verb registry (no dead verbs)', () => {
  * dead-but-still-compiling component would still be caught.
  */
 describe('desk audit — discuss retirement (no dangling frontend callers)', () => {
-  it('api.ts exports no discuss caller, and no source file calls a discuss endpoint', () => {
-    const apiKey = Object.keys(RAW).find((k) => k === 'src/workspace/api.ts');
-    expect(apiKey, 'src/workspace/api.ts missing').toBeTruthy();
-    const apiSrc = RAW[apiKey!];
+  it('the API client exports no discuss caller, and no source file calls a discuss endpoint', () => {
+    const apiKeys = Object.keys(RAW).filter((k) => k.startsWith('src/workspace/api/'));
+    expect(apiKeys.length, 'src/workspace/api/ missing').toBeGreaterThan(5);
+    const apiSrc = apiKeys.map((k) => RAW[k]).join('\n');
     // No exported function is a discuss caller (`discussIssue`, `discuss`, …).
     expect(apiSrc).not.toMatch(/export (async )?function discuss/i);
     // No literal '/discuss' path segment anywhere in the API client.
