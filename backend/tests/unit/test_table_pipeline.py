@@ -642,7 +642,6 @@ def test_known_ids_populates_concept_and_letter(table_db, monkeypatch):
     assert known["outline"] == {"beat-1", "beat-2"}   # beat ids are the outline pids
     assert "score-voice" in known["letter"]
     assert "lt-revX-sign" in known["letter"]
-    assert known["continuity"] == set()
 
 
 def test_writer_only_single_call(table_db, monkeypatch):

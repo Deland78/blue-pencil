@@ -8,7 +8,7 @@ Model output may embed inline citation markers of the form::
 
 where ``<doc>`` is one of the allowed document kinds:
 
-    manuscript | concept | letter | continuity | canon
+    manuscript | outline | concept | letter | canon
 
 and ``<id>`` is an opaque reference id (block id, fact id, etc.) whose
 validity is determined entirely by the caller-supplied ``known_ids`` map
@@ -50,7 +50,7 @@ import re
 # derives from it, and the table pipeline builds its known-ids keys from it too,
 # so the two lists can never drift. The frontend mirror is docLabels.ts, pinned
 # by a parity test (test_table_citations::test_citable_docs_match_frontend).
-CITABLE_DOCS = ("manuscript", "outline", "concept", "letter", "continuity", "canon")
+CITABLE_DOCS = ("manuscript", "outline", "concept", "letter", "canon")
 
 ALLOWED_DOCS = frozenset(CITABLE_DOCS)
 
@@ -76,7 +76,7 @@ _BARE_ID_RE = re.compile(r"\[([0-9a-f]{24})\]")
 # realistic bare-ObjectId case, so canon is checked first; a 24-hex id practically
 # never collides with the 12-char/uuid block ids of the other docs, but the order
 # makes resolution deterministic if one ever did.
-_BARE_ID_DOC_PRIORITY = ("canon", "manuscript", "concept", "outline", "letter", "continuity")
+_BARE_ID_DOC_PRIORITY = ("canon", "manuscript", "concept", "outline", "letter")
 
 _WHITESPACE_RE = re.compile(r"[ \t]{2,}")
 
