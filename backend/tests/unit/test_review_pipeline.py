@@ -15,6 +15,7 @@ import pytest
 from app.core.database import db
 from app.models.review import ReviewIssue, IssueAnchor
 from app.prompts.table_prompts import CONCEPT_MODE_PREAMBLE
+from app.services.cancellation import JobCanceled
 from app.services import (
     concept_service,
     document_service,
@@ -78,6 +79,13 @@ class FakeProvider:
             for d in resp.deltas:
                 on_delta(d)
         return resp
+
+
+class CancelingProvider:
+    """The writer cancels while this call is running."""
+
+    def chat(self, *args, **kwargs):
+        raise JobCanceled()
 
 
 def install_providers(monkeypatch, by_model):
@@ -424,6 +432,30 @@ class TestRunReview:
         assert saved["letter_md"] == "Dear writer, this is working."  # letter not lost
         assert ctx.of_kind("warning")                # a warning was surfaced
         assert review_service.list_issues(review["_id"]) == []
+
+    def test_cancel_during_letter_ends_the_review(self, review_db, monkeypatch):
+        self._seed()
+        review = self._review(depth="letter+comments")
+        install_providers(monkeypatch, {"opus": CancelingProvider()})
+
+        with pytest.raises(JobCanceled):
+            review_pipeline.run_review(FakeCtx(), "proj-1", review["_id"], "letter+comments")
+        saved = review_service.get_review_doc(review["_id"])
+        assert saved["status"] == "failed" and "canceled" in saved["error"]
+
+    def test_cancel_during_comments_still_delivers_the_letter(self, review_db, monkeypatch):
+        self._seed()
+        review = self._review(depth="letter+comments")
+        opus = FakeProvider([FakeResp(content=letter_json(), ledger_entry_id="led-letter")])
+        install_providers(monkeypatch, {"opus": opus, "sonnet": CancelingProvider()})
+
+        ctx = FakeCtx()
+        with pytest.raises(JobCanceled):
+            review_pipeline.run_review(ctx, "proj-1", review["_id"], "letter+comments")
+        saved = review_service.get_review_doc(review["_id"])
+        assert saved["status"] == "done" and saved["depth"] == "letter"
+        assert saved["letter_md"] == "Dear writer, this is working."
+        assert [e["step"] for e in ctx.of_kind("progress")] == [1, 2]
 
     def test_review_ledger_ids_recorded(self, review_db, monkeypatch):
         self._seed()

@@ -36,6 +36,7 @@ from app.prompts.table_prompts import (
     validate_riff_pitches_envelope,
 )
 from app.services import model_routing_service, table_service
+from app.services.job_progress import emit_progress
 from app.services.provider_factory import get_provider
 from app.services.review_pipeline import _run_pass
 from app.services.stream_emitter import BatchedDeltaEmitter
@@ -245,17 +246,20 @@ def run_riff(ctx, project_id: str, author_turn: dict, request: dict, *,
         logger.warning("riff: known_ids build failed (non-fatal)", exc_info=True)
         known_ids = {}
 
+    steps = RIFF_ROUNDS * len(LEG_ORDER) + 1  # the legs, then the pitches
     leg = 0
     for _round in range(RIFF_ROUNDS):
         for speaker, workflow in LEG_ORDER:
             leg += 1
             if table_service.find_riff_leg(project_id, root_seq, segment, leg):
                 continue  # retry checkpoint: never re-run, never re-bill (DM2)
+            emit_progress(ctx, leg, steps, f"{speaker} riffing")
             _run_riff_leg(ctx, project_id, speaker, workflow, root_seq, segment, leg,
                           author_seq, selection_quotes=selection_quotes,
                           persona_ctx=persona_ctx, project=project,
                           known_ids=known_ids, concept_preamble=concept_preamble)
 
+    emit_progress(ctx, steps, steps, "shaping the pitches")
     _run_pitches_leg(ctx, project_id, root_seq, segment, author_seq,
                      selection_quotes=selection_quotes, persona_ctx=persona_ctx,
                      project=project, known_ids=known_ids,

@@ -55,6 +55,7 @@ from app.services import (
     table_service,
     voice_anchor_service,
 )
+from app.services.job_progress import emit_progress
 from app.services.provider_factory import get_provider
 from app.services.stream_emitter import BatchedDeltaEmitter
 from app.services.table_citations import CITABLE_DOCS, validate_citations
@@ -344,12 +345,16 @@ def run_table_turn(ctx, project_id: str, author_seq: int, addressed: str) -> dic
     # concept-mode preamble rides the TAIL, so the cached substrate stays
     # byte-identical between concept-mode and normal turns (one cache entry).
     turns_out: List[int] = []
+    if addressed == "both":
+        emit_progress(ctx, 1, 2, "editor replying")
     if addressed in ("editor", "both"):
         e_prefix, e_tail = editor_system_prompt_split(project, ctx=persona_ctx)
         stored = _run_leg("editor", "table.editor",
                           _preamble + e_tail,
                           author_quotes, cache_prefix=e_prefix)
         turns_out.append(stored["seq"])
+    if addressed == "both":
+        emit_progress(ctx, 2, 2, "writer replying")
     if addressed in ("writer", "both"):
         # The writer leg rebuilds history in step 3, so it sees the editor turn
         # just persisted above AND any author interjection landed in between.

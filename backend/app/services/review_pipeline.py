@@ -39,6 +39,8 @@ from app.services import (
     persona_context,
     review_service,
 )
+from app.services.cancellation import JobCanceled
+from app.services.job_progress import emit_progress
 from app.services.anchor_service import resolve_anchor
 from app.services.claude_cli_provider import ClaudeCliProvider
 from app.services.provider_factory import get_provider
@@ -321,6 +323,13 @@ def run_review(ctx, project_id: str, review_id: str, depth: str,
                 "skipped": "reaped before start"}
     try:
         return _run_review_inner(ctx, project_id, review_id, depth, basis)
+    except JobCanceled:
+        # Conditional: a cancel during the comments pass has already delivered
+        # the letter as "done", and that must stand.
+        review_service.set_status(
+            review_id, "failed", expected_status="running",
+            error="You canceled this read before it finished.")
+        raise
     except Exception as exc:
         logger.error("Review %s failed: %s", review_id, exc, exc_info=True)
         try:
@@ -370,6 +379,9 @@ def _run_review_inner(ctx, project_id: str, review_id: str, depth: str,
     if basis == "concept":
         system = f"{CONCEPT_MODE_PREAMBLE}\n\n{system}"
     batcher = BatchedDeltaEmitter(ctx, decoder=_LetterStreamDecoder())
+    wants_comments = depth == "letter+comments"
+    if wants_comments:
+        emit_progress(ctx, 1, 2, "writing the letter")
     letter_model, letter_effort = model_routing_service.get_route("review.letter")
     result, letter_entry_id = _run_pass(
         get_provider(model=letter_model, effort=letter_effort),
@@ -390,7 +402,8 @@ def _run_review_inner(ctx, project_id: str, review_id: str, depth: str,
 
     # --- comments pass (Sonnet) — only at full depth; failure keeps letter ---
     delivered_depth = "letter"
-    if depth == "letter+comments":
+    if wants_comments:
+        emit_progress(ctx, 2, 2, "marking the page")
         try:
             c_system, c_messages = build_comments_prompt(
                 manuscript_text, rules, examples, anchors=anchors
@@ -406,12 +419,17 @@ def _run_review_inner(ctx, project_id: str, review_id: str, depth: str,
             issues = _build_issues(review_id, project_id, issues_raw, basis_blocks, anchors)
             review_service.persist_issues(review_id, issues, comments_entry_id)
             delivered_depth = "letter+comments"
+        except JobCanceled:
+            # The letter is written and paid for: deliver it, then stop.
+            review_service.set_status(
+                review_id, "done", expected_status="running", depth="letter")
+            ctx.emit("artifact", {"review_id": review_id})
+            raise
         except Exception as exc:
             # The letter is already persisted — deliver it and flag the miss.
             logger.warning("Review %s comments pass failed: %s", review_id, exc)
             ctx.emit("warning", {
-                "message": "The letter is ready, but the line-comment pass failed; "
-                           "nothing extra was charged for it.",
+                "message": "The letter is ready, but the line-comment pass failed.",
                 "delivered": "letter",
                 "detail": to_user_message(exc),
             })
