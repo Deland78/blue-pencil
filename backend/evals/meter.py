@@ -45,9 +45,11 @@ class Budget:
         self._lock = threading.Lock()
         self.spent = 0.0
         if state_path and state_path.exists():
-            # A re-run continues the same tally: the cap is per run directory,
-            # not per process.
-            self.spent = float(json.loads(state_path.read_text())["spent_usd"])
+            # A re-run continues the same tally: the cap covers every run that
+            # shares this file, not one process.
+            # Money that was still reserved when a run died counts as spent.
+            saved = json.loads(state_path.read_text(encoding="utf-8"))
+            self.spent = float(saved["spent_usd"]) + float(saved["reserved_usd"])
 
     def reserve(self, amount: float) -> bool:
         with self._lock:
@@ -55,6 +57,7 @@ class Budget:
                 self.refused += 1
                 return False
             self.reserved += amount
+            self._save()
             return True
 
     def settle(self, reserved: float, actual: float) -> None:
@@ -62,8 +65,15 @@ class Budget:
             self.reserved -= reserved
             self.spent += actual
             self.calls += 1
-            if self._path:
-                self._path.write_text(json.dumps({"spent_usd": self.spent}))
+            self._save()
+
+    def _save(self) -> None:
+        if self._path:
+            # Swap a finished file in, so a crash can't leave a half-written tally.
+            tmp = self._path.with_suffix(".tmp")
+            tmp.write_text(json.dumps(
+                {"spent_usd": self.spent, "reserved_usd": max(0.0, self.reserved)}))
+            os.replace(tmp, self._path)
 
     def snapshot(self) -> dict:
         with self._lock:
@@ -93,12 +103,17 @@ def _from_schema(schema: dict, prompt: str):
     if "anyOf" in schema:
         append = "new_blocks" in prompt or "continue" in prompt.lower()
         return _from_schema(schema["anyOf"][1 if append else 0], prompt)
+    if "enum" in schema:
+        return schema["enum"][-1]
     kind = schema.get("type")
     if isinstance(kind, list):
         kind = kind[0]
     if kind == "object":
-        return {k: _from_schema(v, prompt)
-                for k, v in schema.get("properties", {}).items()}
+        out = {k: _from_schema(v, prompt)
+               for k, v in schema.get("properties", {}).items()}
+        if "severity" in out:
+            out["severity"] = "should"
+        return out
     if kind == "array":
         return [_from_schema(schema["items"], prompt)]
     if kind == "integer":
@@ -110,6 +125,11 @@ def _from_schema(schema: dict, prompt: str):
 
 def fake_text(body: dict) -> str:
     prompt = json.dumps(body.get("messages"), ensure_ascii=False)
+    # Two tasks ask for JSON in the prompt instead of through a schema.
+    if "cited_fact_ids" in prompt:
+        return json.dumps({"answer": "FAKE", "cited_fact_ids": [], "in_canon": False})
+    if "dismissed an AI turn" in prompt:
+        return json.dumps({"category": "voice"})
     fmt = (body.get("output_config") or {}).get("format")
     if fmt:
         return json.dumps(_from_schema(fmt["schema"], prompt))
@@ -176,7 +196,7 @@ class Handler(BaseHTTPRequestHandler):
                 actual = cost_usd(body["model"], **usage)
             elif stop == "rejected":
                 actual = 0.0
-        except (BrokenPipeError, ConnectionResetError):
+        except ConnectionError:
             stop = "client_closed"
         finally:
             self.budget.settle(worst, actual)
@@ -188,7 +208,7 @@ class Handler(BaseHTTPRequestHandler):
         row = {"model": body.get("model"), "usage": usage, "cost_usd": cost,
                "stop_reason": stop, "secs": round(secs, 3),
                "max_tokens": body.get("max_tokens")}
-        with self._log_lock, self.log_path.open("a") as fh:
+        with self._log_lock, self.log_path.open("a", encoding="utf-8") as fh:
             fh.write(json.dumps(row) + "\n")
 
     def _start_stream(self):

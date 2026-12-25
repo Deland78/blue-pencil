@@ -47,7 +47,7 @@ def running_installs(count: int, *, mongo_uri: str, meter_url: str, api_key: str
                    "NO_PROXY": "127.0.0.1,localhost",
                    "TRACING_ENABLED": "false"}
             env.pop("ANTHROPIC_AUTH_TOKEN", None)
-            log = (log_dir / f"install-{i}.log").open("w")
+            log = (log_dir / f"install-{i}.log").open("w", encoding="utf-8")
             logs.append(log)
             proc = subprocess.Popen(
                 [sys.executable, "-m", "uvicorn", "app.main:app",

@@ -1,0 +1,240 @@
+[
+ {
+  "id": "zoe",
+  "age": 13,
+  "who": "Writes fan fiction in an invented boarding-school fandom, Moonfall Academy, and shares it with five friends. First time showing anyone outside the group. Easily discouraged by long or academic replies.",
+  "goal": "Post chapter one where strangers can read it.",
+  "title": "The Bell Under the Lake",
+  "genre": [
+   "Fantasy"
+  ],
+  "audience": "Teens",
+  "type": "flash_fiction",
+  "concept": "Wren and Ollie are best friends at Moonfall Academy. Every year one student hears the bell under the lake and has to leave school. This year both of them hear it.",
+  "text": [
+   "Wren was so so nervous. Today was the Choosing and everybody knew that if you heard the bell you had to leave Moonfall forever.",
+   "\"You wont hear it,\" said Ollie. \"Nobody from our tower ever has.\"",
+   "Wren looked at the lake. It was really pretty and also really scary. Then she heard it. BONG. She looked at Ollie to see if he noticed her face and he had gone totally white.",
+   "\"Did you hear that?\" they both said at the same time."
+  ],
+  "ask": "is this a good start?? i want people to want to read chapter 2",
+  "quote": "It was really pretty and also really scary.",
+  "fix": "can you make this sound better but still like me",
+  "extra": "concept_letter"
+ },
+ {
+  "id": "dev",
+  "age": 15,
+  "who": "Posts a weekly serial with about forty readers. Fast, funny dialogue; skips description. Wants quick answers.",
+  "goal": "Get featured by a fan fiction community's editors.",
+  "title": "Heist at the Noodle Cart",
+  "genre": [
+   "Comedy",
+   "Crime"
+  ],
+  "audience": "Teens",
+  "type": "short_story",
+  "concept": "Three cousins plan to steal back their grandmother's recipe book from a famous chef.",
+  "text": [
+   "\"Okay so the plan is simple,\" said Kiran.",
+   "\"You said that about the goat,\" said Nila.",
+   "\"The goat was simple. The goat's lawyer was complicated.\"",
+   "\"Can we focus,\" said Bash, who was holding the map upside down.",
+   "\"Chef Laurent locks the kitchen at nine. Grandma's book is in the glass case next to the awards. We go in through the window, Nila does the lock, Bash does the crying if we get caught.\"",
+   "\"Why am I always crying?\" \"Because you're good at it.\""
+  ],
+  "ask": "people say they can't picture where this is happening. how do i fix that without killing the jokes",
+  "quote": "\"Can we focus,\" said Bash, who was holding the map upside down.",
+  "fix": "add a tiny bit of setting here, keep it funny, one or two sentences max",
+  "extra": "riff"
+ },
+ {
+  "id": "marisol",
+  "age": 16,
+  "who": "Entering a state high school flash fiction contest. Strong reader, over-polishes sentences.",
+  "goal": "Place in the contest and add it to a college application.",
+  "title": "Inventory of the Last Greenhouse",
+  "genre": [
+   "Science Fiction"
+  ],
+  "audience": "Young Adult",
+  "type": "flash_fiction",
+  "concept": "On a generation ship, a girl keeps the last greenhouse alive after the crew votes to turn it into storage.",
+  "text": [
+   "There are forty-one plants left. I count them every morning the way my mother counted me when I was small and slept too still.",
+   "The council voted on Tuesday. The greenhouse draws nine percent of deck power, and nobody has eaten a tomato in two years because nobody asked for one.",
+   "Commander Osei came to tell me in person, which was kind, and stood among the beans without touching them, which was not.",
+   "\"You'll be reassigned,\" he said. \"Somewhere warm.\"",
+   "I gave him a tomato. He held it like a grenade."
+  ],
+  "ask": "The contest limit is 500 words. Does the ending land or does it need another beat?",
+  "quote": "He held it like a grenade.",
+  "fix": "Offer an alternative last line that is less of a cliche.",
+  "extra": "ask_canon"
+ },
+ {
+  "id": "tunde",
+  "age": 19,
+  "who": "Sophomore in an introductory college fiction workshop. Classmates called his story confusing.",
+  "goal": "Revise for a grade, then submit to the campus magazine.",
+  "title": "Second Shift",
+  "genre": [
+   "Literary"
+  ],
+  "audience": "Adult",
+  "type": "short_story",
+  "concept": "Emeka works nights at a hospital laundry and starts keeping things he finds in the pockets.",
+  "text": [
+   "Emeka worked the night shift at St. Brendan's laundry, where the sheets came down warm and left warmer. He was twenty-three and had been there since spring.",
+   "He found the first ring in October. He put it in his locker. He told himself he would turn it in.",
+   "By December the locker held a rosary, two hearing aids, a folded letter he had not read, and the ring.",
+   "His supervisor, Mrs. Adair, retired in November, and on her last day in January she asked him if he had ever found anything.",
+   "\"Lint,\" he said. He felt guilty. He felt very guilty and sad about what he had done."
+  ],
+  "ask": "My workshop said the timeline is confusing and the ending tells too much. Are they right?",
+  "quote": "He felt guilty. He felt very guilty and sad about what he had done.",
+  "fix": "Show the guilt through something he does instead of naming it.",
+  "extra": "crosscheck"
+ },
+ {
+  "id": "hana",
+  "age": 21,
+  "who": "Senior creative writing major. Writes in second person and dislikes being told to use a conventional structure.",
+  "goal": "Finish a thesis collection and place one story in a student journal.",
+  "title": "How to Leave a Party",
+  "genre": [
+   "Literary"
+  ],
+  "audience": "Adult",
+  "type": "flash_fiction",
+  "concept": "Instructions for leaving a party that slowly become instructions for leaving a marriage.",
+  "text": [
+   "First, find your coat. It is under the other coats, the way you are always under the other coats.",
+   "Say goodbye to no one. If someone sees you, hold up an empty glass and point to the kitchen, which is a country you have already emigrated from.",
+   "On the stairs, count. There are fourteen. There have been fourteen for nine years.",
+   "Your husband will be telling the story about the boat. He will get to the part where you fall in. Everyone will laugh, and the laugh will carry down the stairwell and hold the door for you.",
+   "Do not take the car. The car knows the way home."
+  ],
+  "ask": "I'm keeping the second person. Is the turn from party to marriage too obvious or not obvious enough?",
+  "quote": "Do not take the car. The car knows the way home.",
+  "fix": "Give me a version with one less sentence that keeps the menace.",
+  "extra": "cancel"
+ },
+ {
+  "id": "priya",
+  "age": 24,
+  "who": "Works in a library, applying to MFA programs. Two rejections from small magazines so far.",
+  "goal": "A finished writing sample and a first acceptance.",
+  "title": "The Year My Grandmother Was a River",
+  "genre": [
+   "Magical Realism"
+  ],
+  "audience": "Adult",
+  "type": "short_story",
+  "concept": "After her death, a family's grandmother returns each monsoon as the river behind the house.",
+  "text": [
+   "The year my grandmother was a river, we stopped buying fish. It seemed rude.",
+   "She came up to the back step in July and stayed there, brown and patient, turning over the same tin cup. My father set a chair on the step. He sat with his feet in her and read the newspaper aloud, skipping the obituaries.",
+   "\"She can't hear you,\" my aunt said from the window.",
+   "The water rose an inch.",
+   "When the officials came with sandbags, my mother offered them tea. She explained, in the voice she used for bank managers, that there was no flood here, only a relative."
+  ],
+  "ask": "Does the magical part feel earned, or just whimsical?",
+  "quote": "The water rose an inch.",
+  "fix": "Try a line that makes the river's answer funnier without explaining it.",
+  "extra": "extract"
+ },
+ {
+  "id": "colin",
+  "age": 29,
+  "who": "Writes horror after work. Two stories in small, unpaid webzines. Skeptical of AI and protective of his voice.",
+  "goal": "Sell a story to a paying online market.",
+  "title": "Tenant",
+  "genre": [
+   "Horror"
+  ],
+  "audience": "Adult",
+  "type": "short_story",
+  "concept": "A property manager keeps getting maintenance requests from a flat that was bricked up in 1974.",
+  "text": [
+   "The request came in at 3:12 a.m., the way they all did. Flat 9. Damp in the bedroom. Please send someone with small hands.",
+   "There is no Flat 9. There was one, until 1974, when the owners bricked the door and repapered the landing. I know because I have the invoice. Forty pounds, cash, and a line at the bottom in pencil: do not itemise.",
+   "I closed the ticket. The system asked me to rate my experience.",
+   "At 3:13 it reopened. Tenant reports the damp is now in the hall. Tenant would like to know why you are awake."
+  ],
+  "ask": "Be blunt. Would an editor read past the first page?",
+  "quote": "Tenant would like to know why you are awake.",
+  "fix": "Push the dread further without adding gore.",
+  "extra": "dismiss"
+ },
+ {
+  "id": "ruth",
+  "age": 36,
+  "who": "Parent of two who writes from ten to eleven at night. Three speculative flash pieces in small webzines. Watches costs and time.",
+  "goal": "Submit one polished piece a month.",
+  "title": "Lost Property",
+  "genre": [
+   "Speculative"
+  ],
+  "audience": "Adult",
+  "type": "flash_fiction",
+  "concept": "A railway lost-property office starts receiving things people have not lost yet.",
+  "text": [
+   "The umbrella arrived on Monday with a tag in my own handwriting: left on the 8:15, Thursday.",
+   "I have run Lost Property at Harrow Junction for eleven years. I know the smell of the place, wet wool and other people's lunches. I know that things come in after they are lost.",
+   "On Tuesday, a child's red mitten. Tag: Friday. On Wednesday, a wedding ring, and the tag said only soon.",
+   "I took mine off and compared them. Then I put on my coat and went to meet the 8:15."
+  ],
+  "ask": "I have forty minutes. What is the single most important thing to fix?",
+  "quote": "I know the smell of the place, wet wool and other people's lunches.",
+  "fix": "Tighten this. I am over the word limit.",
+  "extra": "append"
+ },
+ {
+  "id": "andre",
+  "age": 43,
+  "who": "Former paramedic writing crime. Several stories in small online magazines. Cares about accuracy and pace.",
+  "goal": "Build enough credits to pitch a collection.",
+  "title": "Quiet Call",
+  "genre": [
+   "Crime"
+  ],
+  "audience": "Adult",
+  "type": "short_story",
+  "concept": "A paramedic recognises the victim's watch: he sold it to the killer.",
+  "text": [
+   "Dispatch called it a fall. Dispatch calls everything a fall.",
+   "Teller took the stairs two at a time with the bag knocking his bad knee. Third floor, door open, lights on. The man on the kitchen tile was maybe sixty and had been dead long enough to be polite about it.",
+   "\"No rush,\" Teller told his partner, and heard her slow down on the landing.",
+   "Then he saw the watch. Steel case, cracked bezel, a green strap he had stitched himself. He had sold it on Saturday to a man half this age.",
+   "He looked at the clock on the stove. He had about ninety seconds before Dunn came through the door, and he used four of them deciding."
+  ],
+  "ask": "Is the voice consistent, and does the reveal come at the right moment?",
+  "quote": "He looked at the clock on the stove.",
+  "fix": "Make this beat tenser. Keep it under twenty words.",
+  "extra": "riff"
+ },
+ {
+  "id": "lena",
+  "age": 50,
+  "who": "Writes in English as her third language. Historical fiction in small online magazines. Worries that suggestions will flatten her accent on the page.",
+  "goal": "Publish a linked series and be read as a stylist, not as a foreigner.",
+  "title": "The Salt Ledger",
+  "genre": [
+   "Historical"
+  ],
+  "audience": "Adult",
+  "type": "short_story",
+  "concept": "In 1947, a clerk in a salt works keeps two ledgers: one for the ministry and one for the missing.",
+  "text": [
+   "In the winter of 1947 the ministry wanted numbers, and I was a woman who could give numbers.",
+   "So I wrote: forty sacks, good. Sixty sacks, damp. The pen was from the ministry and also the ink, but the second book I bought with my own shoes.",
+   "In the second book I wrote the names. Pavel, who coughed. The two Annas. The boy from the cart, which nobody asked his name and so I wrote only boy, cart, blue scarf.",
+   "My director Horak said that a good clerk forgets with her hands. I have thought about this sentence for many years. I think it was a warning, and I think also it was a gift."
+  ],
+  "ask": "Which of my sentences are wrong English and which are only unusual? I want to keep the unusual ones.",
+  "quote": "The boy from the cart, which nobody asked his name and so I wrote only boy, cart, blue scarf.",
+  "fix": "Correct only what is truly an error. Keep my rhythm.",
+  "extra": "ask_canon"
+ }
+]
