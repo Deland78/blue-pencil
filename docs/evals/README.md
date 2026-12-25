@@ -36,9 +36,11 @@ named `bp_sim_*` and are dropped afterward. The comparison runs in memory.
 ## How to read the result
 
 - Models are compared **at the effort setting shown**, not in general.
-- Tasks with a right answer are graded by code. Prose is graded by a separate
-  model that isn't competing, doesn't know who wrote what, and sees each pair in
-  both orders. If its choice flips with the order, that counts as a tie.
+- Tasks with a right answer are graded by code. Prose is graded by
+  Opus 5.6 or Sonnet 5.6, whichever isn't in the pair. The judge doesn't know who
+  wrote what and sees each pair in both orders. If its choice flips with the order,
+  that counts as a tie. The two judges may be stricter or looser than each other,
+  so don't compare their win counts. No Fable model is used.
 - Decided in advance: switch a task to another model only if quality is **not
   worse** and it is cheaper or better. When ranges overlap, the test found no
   difference; that isn't proof there is none.

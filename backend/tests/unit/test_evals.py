@@ -94,17 +94,26 @@ def test_a_case_missed_through_no_fault_of_the_model_is_dropped_for_all(tmp_path
 def test_the_judge_must_agree_with_itself_in_both_orders(monkeypatch):
     case = {"id": "p", "writer": "zoe"}
     monkeypatch.setattr(judge, "ask_judge", lambda *a: {"reason": "", "winner": "first"})
-    assert judge.compare(None, "table.proposal", case, "old", "new")["result"] == "tie"
-    monkeypatch.setattr(judge, "ask_judge", lambda c, t, k, first, second: {
+    assert judge.compare(None, "m", "table.proposal", case, "old", "new")["result"] == "tie"
+    monkeypatch.setattr(judge, "ask_judge", lambda c, m, t, k, first, second: {
         "reason": "", "winner": "first" if first == "new" else "second"})
-    assert judge.compare(None, "table.proposal", case, "old", "new")["result"] == "win"
+    assert judge.compare(None, "m", "table.proposal", case, "old", "new")["result"] == "win"
 
 
-def test_todays_models_lead_each_table_and_the_judge_never_competes():
+def test_todays_models_lead_each_table_and_no_judge_scores_itself():
     today = {settings.SDK_MODEL_OPUS, settings.SDK_MODEL_SONNET, settings.SDK_MODEL_HAIKU}
     for task, cands in cm.CANDIDATES.items():
         assert cands[0].model in today, task
-        assert judge.JUDGE_MODEL not in {c.model for c in cands}
+        for other in cands[1:] if task in graders.RUBRICS else ():
+            assert judge.judge_for(cands[0].model, other.model) not in (cands[0].model, other.model)
+
+
+def test_no_fable_anywhere():
+    from evals import simulate
+    used = {c.model for cands in cm.CANDIDATES.values() for c in cands}
+    used |= {*judge.JUDGES, simulate.PERSONA_MODEL, settings.SDK_MODEL_OPUS,
+             settings.SDK_MODEL_SONNET, settings.SDK_MODEL_HAIKU}
+    assert not [m for m in used if "fable" in m or "mythos" in m]
 
 
 def test_writers_quote_their_own_text():

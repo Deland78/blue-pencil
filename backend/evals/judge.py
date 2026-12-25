@@ -1,7 +1,8 @@
 """Blind pairwise judging, each pair shown in both orders.
 
-The judge is a model that is not itself a contestant, and is never told which
-system wrote what. A side wins only if it wins in both orders; a preference that
+Two judges share the work so that neither ever scores its own writing: each pair
+goes to the first judge that isn't in it. The judge is never told which system
+wrote what. A side wins only if it wins in both orders; a preference that
 flips with position counts as a tie.
 """
 from __future__ import annotations
@@ -11,8 +12,13 @@ import json
 from evals.graders import RUBRICS
 from evals.tasks import WRITERS
 
-JUDGE_MODEL = "claude-fable-5-2"
-JUDGE_EFFORT = "low"
+JUDGES = ("claude-opus-5-6", "claude-sonnet-5-6")
+JUDGE_EFFORT = "medium"
+
+
+def judge_for(*contestants: str) -> str:
+    """The first judge whose model wrote neither response."""
+    return next(j for j in JUDGES if j not in contestants)
 
 _SYSTEM = (
     "You compare two responses written for a fiction writer who uses an editing app. "
@@ -37,9 +43,9 @@ def _prompt(task: str, case: dict, first: str, second: str) -> str:
         "Which response serves this writer better? Give a one-sentence reason, then the winner.")
 
 
-def ask_judge(client, task: str, case: dict, first: str, second: str) -> dict:
+def ask_judge(client, model: str, task: str, case: dict, first: str, second: str) -> dict:
     with client.messages.stream(
-        model=JUDGE_MODEL, max_tokens=4000, system=_SYSTEM,
+        model=model, max_tokens=8000, system=_SYSTEM,
         output_config={"effort": JUDGE_EFFORT,
                        "format": {"type": "json_schema", "schema": _SCHEMA}},
         messages=[{"role": "user", "content": _prompt(task, case, first, second)}],
@@ -50,10 +56,10 @@ def ask_judge(client, task: str, case: dict, first: str, second: str) -> dict:
     return json.loads("".join(b.text for b in message.content if b.type == "text"))
 
 
-def compare(client, task: str, case: dict, incumbent: str, challenger: str) -> dict:
+def compare(client, model: str, task: str, case: dict, incumbent: str, challenger: str) -> dict:
     """``result`` is from the challenger's side: win, loss or tie."""
-    a = ask_judge(client, task, case, incumbent, challenger)
-    b = ask_judge(client, task, case, challenger, incumbent)
+    a = ask_judge(client, model, task, case, incumbent, challenger)
+    b = ask_judge(client, model, task, case, challenger, incumbent)
     votes = ({"second": 1, "first": -1}.get(a["winner"], 0),
              {"first": 1, "second": -1}.get(b["winner"], 0))
     result = "win" if votes == (1, 1) else "loss" if votes == (-1, -1) else "tie"

@@ -48,8 +48,10 @@ def cases_page() -> str:
         if task in how:
             out += [f"**Graded by code.** {how[task]}", ""]
         else:
-            out += [f"**Graded by a blind judge** (`{judge.JUDGE_MODEL}`, not a contestant), each pair "
-                    f"shown in both orders. {graders.RUBRICS[task]}", ""]
+            out += ["**Graded by a blind judge**, each pair shown in both orders. " + " ".join(
+                f"`{cands[0].model}` vs `{c.model}` is judged by "
+                f"`{judge.judge_for(cands[0].model, c.model)}`." for c in cands[1:])
+                    + f" {graders.RUBRICS[task]}", ""]
         keys = [k for k in cases[0] if k != "id"]
         out += ["| Case | " + " | ".join(keys) + " |", "|---" * (len(keys) + 1) + "|"]
         for c in cases:
@@ -65,24 +67,24 @@ def _check_models(key: str) -> None:
     from evals import compare_models as cm, judge, simulate
     client = anthropic.Anthropic(api_key=key)
     names = {c.model for cands in cm.CANDIDATES.values() for c in cands}
-    for name in sorted(names | {judge.JUDGE_MODEL, simulate.PERSONA_MODEL}):
+    for name in sorted(names | {*judge.JUDGES, simulate.PERSONA_MODEL}):
         try:
             client.models.retrieve(name)
         except anthropic.APIError as exc:
             sys.exit(f"Nothing was spent. Checking {name} failed: {exc}")
 
 
-def _projection(out: Path, simulation_cost: float) -> str:
+def _projection(out: Path, simulation_cost: float, comparison_cost: float) -> str:
     """Full-run cost scaled up from a pilot's measured cost."""
-    from evals import compare_models as cm, judge
+    from evals import compare_models as cm
     from evals.tasks import CASES, WRITERS
     rows = [json.loads(x) for x in (out / "results.jsonl").read_text(encoding="utf-8").splitlines()]
     answers = sum((r["cost_usd"] or 0) * len(CASES[r["task"]]) * cm.REPS.get(r["task"], 1)
                   for r in rows)
-    calls = [json.loads(x) for x in (out / "meter.jsonl").read_text(encoding="utf-8").splitlines()]
-    verdicts = [c["cost_usd"] for c in calls if c["model"] == judge.JUDGE_MODEL]
-    full = sum(2 * len(CASES[t]) * (len(cm.CANDIDATES[t]) - 1) for t in cm.graders.RUBRICS)
-    judging = sum(verdicts) / max(1, len(verdicts)) * full
+    # The judges also compete elsewhere, so their bill is what's left over.
+    pilot_judging = comparison_cost - sum(r["cost_usd"] or 0 for r in rows)
+    pairs = {t: len(cm.CANDIDATES[t]) - 1 for t in cm.graders.RUBRICS}
+    judging = pilot_judging / sum(pairs.values()) * sum(n * len(CASES[t]) for t, n in pairs.items())
     sim = simulation_cost * len(WRITERS)
     return (f"## Projected cost of the full run\n\nWriters ${sim:.2f} + answers ${answers:.2f} + "
             f"judging ${judging:.2f} = **${sim + answers + judging:.2f}**, scaled up from this pilot. "
@@ -161,7 +163,7 @@ def main() -> None:
             compare_models.run(out, client, pilot=args.pilot)
             parts.append(compare_models.report(out))
             if args.pilot and not args.only:
-                parts.append(_projection(out, simulated))
+                parts.append(_projection(out, simulated, budget.spent - already - simulated))
     finally:
         meter.shutdown()
         spend = budget.snapshot()

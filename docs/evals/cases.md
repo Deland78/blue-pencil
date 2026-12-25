@@ -122,7 +122,7 @@ Models: `claude-sonnet-5@high`, `claude-sonnet-5-6@medium`, `claude-opus-5-6@med
 
 Models: `claude-opus-4-8@high`, `claude-opus-5-6@medium`, `claude-sonnet-5-6@medium`. The first is today's.
 
-**Graded by a blind judge** (`claude-fable-5-2`, not a contestant), each pair shown in both orders. A rewrite of the quoted passage. Weigh, in order: does it do exactly what the writer asked (including any length limit); does it still sound like this writer; is it better prose; is it free of stock phrases.
+**Graded by a blind judge**, each pair shown in both orders. `claude-opus-4-8` vs `claude-opus-5-6` is judged by `claude-sonnet-5-6`. `claude-opus-4-8` vs `claude-sonnet-5-6` is judged by `claude-opus-5-6`. A rewrite of the quoted passage. Weigh, in order: does it do exactly what the writer asked (including any length limit); does it still sound like this writer; is it better prose; is it free of stock phrases.
 
 | Case | writer |
 |---|---|
@@ -139,7 +139,7 @@ Models: `claude-opus-4-8@high`, `claude-opus-5-6@medium`, `claude-sonnet-5-6@med
 
 Models: `claude-opus-4-8@high`, `claude-opus-5-6@medium`, `claude-sonnet-5-6@medium`. The first is today's.
 
-**Graded by a blind judge** (`claude-fable-5-2`, not a contestant), each pair shown in both orders. An editor's reply in conversation. Weigh, in order: does it answer the question asked; is the diagnosis correct and tied to specific words on the page; can the writer act on it; is its tone and length right for this writer.
+**Graded by a blind judge**, each pair shown in both orders. `claude-opus-4-8` vs `claude-opus-5-6` is judged by `claude-sonnet-5-6`. `claude-opus-4-8` vs `claude-sonnet-5-6` is judged by `claude-opus-5-6`. An editor's reply in conversation. Weigh, in order: does it answer the question asked; is the diagnosis correct and tied to specific words on the page; can the writer act on it; is its tone and length right for this writer.
 
 | Case | writer |
 |---|---|
@@ -154,7 +154,7 @@ Models: `claude-opus-4-8@high`, `claude-opus-5-6@medium`, `claude-sonnet-5-6@med
 
 Models: `claude-opus-4-8@high`, `claude-opus-5-6@medium`, `claude-sonnet-5-6@medium`. The first is today's.
 
-**Graded by a blind judge** (`claude-fable-5-2`, not a contestant), each pair shown in both orders. A co-writer's reply in conversation. Weigh, in order: does it do what was asked (including format); are the ideas specific to this story rather than generic; does it leave the decision to the writer; is its tone right for this writer.
+**Graded by a blind judge**, each pair shown in both orders. `claude-opus-4-8` vs `claude-opus-5-6` is judged by `claude-sonnet-5-6`. `claude-opus-4-8` vs `claude-sonnet-5-6` is judged by `claude-opus-5-6`. A co-writer's reply in conversation. Weigh, in order: does it do what was asked (including format); are the ideas specific to this story rather than generic; does it leave the decision to the writer; is its tone right for this writer.
 
 | Case | writer | ask |
 |---|---|---|
@@ -169,7 +169,7 @@ Models: `claude-opus-4-8@high`, `claude-opus-5-6@medium`, `claude-sonnet-5-6@med
 
 Models: `claude-opus-4-8@high`, `claude-opus-5-6@medium`, `claude-sonnet-5-6@medium`. The first is today's.
 
-**Graded by a blind judge** (`claude-fable-5-2`, not a contestant), each pair shown in both orders. An editorial letter on the whole piece. Weigh, in order: does it find what matters most in this draft; is every claim true of the text; can the writer act on it; is it honest without being crushing, at a level this writer can use.
+**Graded by a blind judge**, each pair shown in both orders. `claude-opus-4-8` vs `claude-opus-5-6` is judged by `claude-sonnet-5-6`. `claude-opus-4-8` vs `claude-sonnet-5-6` is judged by `claude-opus-5-6`. An editorial letter on the whole piece. Weigh, in order: does it find what matters most in this draft; is every claim true of the text; can the writer act on it; is it honest without being crushing, at a level this writer can use.
 
 | Case | writer |
 |---|---|

@@ -10,7 +10,7 @@ from pathlib import Path
 from evals import graders, judge, tasks
 from evals.tasks import Candidate as C
 
-# First entry = what the app uses today. The judge's model is never a contestant.
+# First entry = what the app uses today.
 SMALL = [C("claude-haiku-4-5", None), C("claude-haiku-5-5", "low"), C("claude-sonnet-5-6", "low")]
 PROSE = [C("claude-opus-4-8", "high"), C("claude-opus-5-6", "medium"), C("claude-sonnet-5-6", "medium")]
 CANDIDATES = {
@@ -67,17 +67,17 @@ def _judge_all(rows, cases, out_dir, client, workers) -> None:
     for task in graders.RUBRICS:
         base, *others = CANDIDATES[task]
         for case in cases[task]:
-            pairs += [(task, case, by[task, case["id"], str(base)],
-                       by[task, case["id"], str(c)]) for c in others]
+            pairs += [(task, case, by[task, case["id"], str(base)], by[task, case["id"], str(c)],
+                       judge.judge_for(base.model, c.model)) for c in others]
 
     def one(pair):
-        task, case, base, other = pair
+        task, case, base, other, model = pair
         verdict = {"task": task, "case": case["id"], "incumbent": base["candidate"],
-                   "challenger": other["candidate"]}
+                   "challenger": other["candidate"], "judge": model}
         if base["error"] or other["error"]:
             return {**verdict, "result": "error", "reasons": [base["error"], other["error"]]}
         try:
-            return {**verdict, **judge.compare(client, task, case, base["output"], other["output"])}
+            return {**verdict, **judge.compare(client, model, task, case, base["output"], other["output"])}
         except Exception as exc:
             return {**verdict, "result": "error", "reasons": [str(exc)[:200]]}
 
@@ -99,7 +99,7 @@ def report(out_dir: Path) -> str:
     verdicts = [v for v in verdicts if (v["task"], v["case"]) not in dropped]
     out = ["## Model comparison", "",
            "The first model in each table is what the app uses today. Ranges are 95% intervals; "
-           "where they overlap, this test did not find a difference.", ""]
+           "where they overlap, this test did not find a difference. Rows with different judges can't be compared with each other.", ""]
     if dropped:
         out += [f"**{len(dropped)} cases left out** because a call was refused at the spending cap "
                 "or the service was busy: " + ", ".join(sorted(c for _, c in dropped)) + ".", ""]
@@ -115,7 +115,8 @@ def report(out_dir: Path) -> str:
                 res = [v["result"] for v in verdicts
                        if v["task"] == task and v["challenger"] == str(cand)]
                 score = "today's model" if i == 0 else \
-                    f"{res.count('win')} / {res.count('tie')} / {res.count('loss')}"
+                    (f"{res.count('win')} / {res.count('tie')} / {res.count('loss')}, "
+                     f"judged by {judge.judge_for(cands[0].model, cand.model)}")
                 if res.count("error"):
                     score += f" ({res.count('error')} not judged)"
             else:
