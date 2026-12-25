@@ -41,3 +41,17 @@ def get_provider(model: str = "opus", effort: str = "high", timeout: int = 600):
         return ClaudeCliProvider(model=model, effort=effort, timeout=timeout)
 
     return ClaudeCliProvider(model=model, effort=effort, timeout=timeout)
+
+
+def warm_up() -> None:
+    """Load the SDK ahead of the first message (importing it takes over a second).
+
+    Makes no network call. Run it on a background thread at startup.
+    """
+    if (settings.AI_PROVIDER or "sdk").lower() != "sdk" or not _sdk_credentials_available():
+        return
+    try:
+        from app.services.anthropic_sdk_provider import AnthropicSdkProvider
+        AnthropicSdkProvider()._get_client().messages  # resolved lazily by the SDK
+    except Exception:
+        logger.warning("AI provider warm-up failed (non-fatal)", exc_info=True)
