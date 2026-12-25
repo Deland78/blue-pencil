@@ -80,6 +80,10 @@ _BARE_ID_DOC_PRIORITY = ("canon", "manuscript", "concept", "outline", "letter", 
 
 _WHITESPACE_RE = re.compile(r"[ \t]{2,}")
 
+# "…set people free [cite:canon:x]." strips to "free ." — close the gap. A run of
+# dots is left alone: a writer's " ..." is deliberate.
+_SPACE_BEFORE_PUNCT_RE = re.compile(r"[ \t]+([,;:!?]|\.(?!\.))")
+
 # Bound on the nested-debris strip fixpoint — each iteration removes at least the
 # innermost bracketed marker, so convergence is fast; the cap only guards against
 # a pathological adversarial input spinning.
@@ -160,6 +164,9 @@ def validate_citations(
 
     # Light whitespace tidy-up: collapse runs of 2+ spaces/tabs left by a
     # mid-sentence strip. Leave newlines and single spaces untouched.
+    # Only when something was stripped, so untouched prose stays byte-identical.
+    if display != text:
+        display = _SPACE_BEFORE_PUNCT_RE.sub(r"\1", display)
     display = _WHITESPACE_RE.sub(" ", display).strip()
 
     return display, citations
