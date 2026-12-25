@@ -71,6 +71,7 @@ backend/           FastAPI app
   app/services/    provider factory, jobs, ledger, canon, continuity gate, …
   app/models/      Pydantic models
   tests/unit/      pytest suite
+  evals/           simulated writers and model comparison (see docs/evals)
 frontend/
   src/workspace/   the Table Read UI (galley, table pane, canon, outline, history)
 docs/              design specs, plans, and architecture notes (the build journey)
