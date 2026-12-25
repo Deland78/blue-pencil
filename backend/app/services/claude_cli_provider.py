@@ -119,6 +119,7 @@ class ClaudeCliResponse:
     # these from usage; the CLI path leaves them at 0. Persisted by the ledger.
     cache_read_tokens: int = 0
     cache_write_tokens: int = 0
+    stop_reason: Optional[str] = None      # SDK provider only
     ledger_entry_id: Optional[str] = None  # set after the ledger records this call
 
     def cost_for_totals(self) -> float:
