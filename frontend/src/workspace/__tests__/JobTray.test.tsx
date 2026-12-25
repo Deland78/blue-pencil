@@ -66,6 +66,8 @@ function jsonResponse(body: unknown, status = 200): Response {
 let jobList: Job[] = [];
 /** Per-job snapshot responses for GET /jobs/{id}; a value of 'reject' fails the fetch. */
 let snapshots: Record<string, Job | 'reject'> = {};
+/** Response for POST /jobs/{id}/cancel; 'reject' fails the request. */
+let cancelResult: Job | 'reject' = 'reject';
 
 function makeJob(over: Partial<Job> = {}): Job {
   return {
@@ -88,6 +90,11 @@ beforeEach(() => {
     vi.fn((input: RequestInfo | URL) => {
       const url = String(input);
       if (url.includes('/jobs?project_id=')) return Promise.resolve(jsonResponse(jobList));
+      if (url.endsWith('/cancel')) {
+        return cancelResult === 'reject'
+          ? Promise.reject(new TypeError('network down'))
+          : Promise.resolve(jsonResponse(cancelResult));
+      }
       const single = url.match(/\/jobs\/([^/?]+)$/);
       if (single) {
         const snap = snapshots[single[1]];
@@ -308,5 +315,48 @@ describe('JobTray SSE lifecycle', () => {
 
     expect(await screen.findByText('connection lost')).toBeInTheDocument();
     expect(screen.queryByText('working')).toBeNull();
+  });
+});
+
+describe('JobTray cancel', () => {
+  it('shows canceling, then clears the card when the job reports canceled', async () => {
+    jobList = [makeJob()];
+    snapshots = { j1: makeJob({ status: 'canceled' }) };
+    cancelResult = makeJob({ cancel_requested: true });
+    await renderTray();
+
+    fireEvent.click(screen.getByTestId('bp-jcancel-j1'));
+    expect(screen.getByText('canceling…')).toBeInTheDocument();
+    expect(screen.queryByTestId('bp-jcancel-j1')).toBeNull();
+    expect(fetch).toHaveBeenCalledWith(
+      expect.stringContaining('/jobs/j1/cancel'),
+      expect.objectContaining({ method: 'POST' }),
+    );
+
+    act(() => FakeEventSource.instances[0].emit('status', { status: 'canceled' }));
+    await waitFor(() => expect(screen.queryByTestId('bp-job-tray')).toBeNull());
+  });
+
+  it('clears the card when the job had already finished', async () => {
+    jobList = [makeJob()];
+    cancelResult = makeJob({ status: 'done' });
+    await renderTray();
+    fireEvent.click(screen.getByTestId('bp-jcancel-j1'));
+    await waitFor(() => expect(screen.queryByTestId('bp-job-tray')).toBeNull());
+  });
+
+  it('says so and offers Cancel again when the request fails', async () => {
+    jobList = [makeJob()];
+    cancelResult = 'reject';
+    await renderTray();
+    fireEvent.click(screen.getByTestId('bp-jcancel-j1'));
+    expect(await screen.findByText(/Couldn't cancel/)).toBeInTheDocument();
+    expect(screen.getByTestId('bp-jcancel-j1')).toBeInTheDocument();
+  });
+
+  it('offers no Cancel on a job that already failed', async () => {
+    jobList = [makeJob({ status: 'failed', error: 'timed out' })];
+    await renderTray();
+    expect(screen.queryByTestId('bp-jcancel-j1')).toBeNull();
   });
 });

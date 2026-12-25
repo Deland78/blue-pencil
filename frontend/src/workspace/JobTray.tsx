@@ -16,6 +16,7 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import {
+  cancelJob,
   listJobs,
   getJob,
   jobEventsUrl,
@@ -98,6 +99,8 @@ export function JobTray({ projectId }: { projectId: string }) {
   const [reloadKey, setReloadKey] = useState(0);
   // Cards the writer has manually dismissed (a failed/stuck job they've seen).
   const [dismissedIds, setDismissedIds] = useState<Set<string>>(new Set());
+  // Jobs whose cancel request failed, so the card can say so.
+  const [cancelFailed, setCancelFailed] = useState<Record<string, boolean>>({});
   // The drawer is collapsed to an unobtrusive pill by default; the writer slides
   // it open. Keeps background work from floating over the manuscript/letter.
   const [open, setOpen] = useState(false);
@@ -135,6 +138,23 @@ export function JobTray({ projectId }: { projectId: string }) {
       next.add(id);
       return next;
     });
+
+  const patchJob = (id: string, patch: Partial<Job>) =>
+    setJobs((prev) => (prev ? prev.map((j) => (j.id === id ? { ...j, ...patch } : j)) : prev));
+
+  const cancel = async (id: string) => {
+    setCancelFailed((prev) => ({ ...prev, [id]: false }));
+    patchJob(id, { cancel_requested: true });
+    try {
+      const row = await cancelJob(id);
+      // Only a terminal answer is news here. A `running` one may already be
+      // out of date: the stream can deliver "canceled" before this resolves.
+      if (isTerminal(row.status)) patchJob(id, { status: row.status, error: row.error });
+    } catch {
+      patchJob(id, { cancel_requested: false });
+      setCancelFailed((prev) => ({ ...prev, [id]: true }));
+    }
+  };
 
   // Open one SSE tail per RENDERED still-running job — exactly the slice the
   // tray shows, never the full list (see header comment). EventSource is
@@ -191,9 +211,8 @@ export function JobTray({ projectId }: { projectId: string }) {
           if (data.status) applyStatus(data.status);
         } catch { /* ignore malformed frame */ }
       });
-      // No backend producer emits a "progress" event kind yet (job targets
-      // could, via JobContext.emit); wired now so Phase-2 workflows that do
-      // emit it light up here with no tray change.
+      // Multi-step jobs announce each step, with what they have spent so far
+      // (backend: services/job_progress.py).
       es.addEventListener('progress', (ev: MessageEvent) => {
         try {
           const data = JSON.parse(ev.data) as { label?: string; message?: string; note?: string };
@@ -285,7 +304,9 @@ export function JobTray({ projectId }: { projectId: string }) {
             ? 'connection lost'
             : liveViewLost
               ? 'running (live view lost)'
-              : STATE_WORDS[job.status];
+              : job.cancel_requested && !isTerminal(job.status)
+                ? 'canceling…'
+                : STATE_WORDS[job.status];
         return (
           <div className="bp-job" key={job.id}>
             <div className="bp-jrow">
@@ -306,6 +327,20 @@ export function JobTray({ projectId }: { projectId: string }) {
               </button>
             </div>
             {spinning && progress[job.id] && <div className="bp-jp">{progress[job.id]}</div>}
+            {!isTerminal(job.status) && !job.cancel_requested && (
+              <button
+                type="button"
+                className="bp-jretry bp-jcancel"
+                data-testid={`bp-jcancel-${job.id}`}
+                aria-label={`Cancel ${jobLabel(job)}`}
+                onClick={() => void cancel(job.id)}
+              >
+                Cancel
+              </button>
+            )}
+            {cancelFailed[job.id] && !isTerminal(job.status) && (
+              <div className="bp-jp" role="alert">Couldn't cancel — it may still be running. Try again.</div>
+            )}
             {job.status === 'failed' && job.error && <div className="bp-jp">{job.error}</div>}
           </div>
         );

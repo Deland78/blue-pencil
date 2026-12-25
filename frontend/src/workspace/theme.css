@@ -1692,6 +1692,8 @@
   font-family: var(--bp-sans); font-size: 11px; color: var(--bp-blue-ink);
   padding: 2px 0; margin-top: 4px; text-decoration: underline dotted;
 }
+/* Lines up with the job label, past the status dot. */
+.bp-job .bp-jcancel { margin-left: 19px; }
 
 /* ---------- scrollbars ---------- */
 .bp-root ::-webkit-scrollbar { width: 10px; height: 10px; }

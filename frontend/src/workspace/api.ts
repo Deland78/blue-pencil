@@ -510,6 +510,8 @@ export interface Job {
   started_at?: string | null;
   finished_at?: string | null;
   error?: string | null;
+  /** The writer asked for a cancel; the worker has not stopped yet. */
+  cancel_requested?: boolean;
   params?: Record<string, unknown>;
   /** The target's return value, once terminal (e.g. a story.expand ExpandResult). */
   result?: unknown;
@@ -542,6 +544,15 @@ export function listJobs(projectId: string, options: ListJobsOptions = {}): Prom
 /** One-shot snapshot of a single job (used to reconcile after an SSE drop). */
 export function getJob(jobId: string): Promise<Job> {
   return request<Job>(`/jobs/${encodeURIComponent(jobId)}`);
+}
+
+/**
+ * Ask a running job to stop. Resolves with the row as it stands: usually still
+ * `running` (the worker stops at its next check, announced on the event stream),
+ * or already terminal if the job finished first.
+ */
+export function cancelJob(jobId: string): Promise<Job> {
+  return request<Job>(`/jobs/${encodeURIComponent(jobId)}/cancel`, { method: 'POST' });
 }
 
 /**
