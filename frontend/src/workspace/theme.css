@@ -1479,7 +1479,7 @@
   background: var(--bp-red-wash);
 }
 /* structured-verb-while-busy notice — honest, quiet, not an error */
-.bp-table-structured-busy {
+.bp-table-structured-busy, .bp-table-interject-note {
   font-family: var(--bp-sans); font-style: italic; font-size: 11.5px; line-height: 1.5;
   color: var(--bp-ink-text-faint); padding: 6px 26px 0; margin: 0;
 }
@@ -1633,7 +1633,7 @@
 .bp-lazy-loading { margin: 0; padding: 24px; font-family: var(--bp-sans); font-size: 13px; opacity: .7; }
 
 .bp-tray {
-  position: fixed; left: 22px; bottom: 22px; z-index: 80;
+  position: fixed; left: 22px; bottom: 50px; z-index: 80; /* clears the legend */
   display: flex; flex-direction: column; gap: 8px; align-items: flex-start;
 }
 /* The job list slides up out of the pill; collapsed it takes no space and can't
@@ -1648,15 +1648,17 @@
   overflow: hidden; pointer-events: none;
 }
 @media (prefers-reduced-motion: reduce) { .bp-tray-panel { transition: none; } }
-/* The collapsed pill — an unobtrusive, always-small toggle bottom-left. */
-.bp-tray-toggle {
+/* The collapsed pill — an unobtrusive, always-small toggle bottom-left.
+   Scoped to .bp-root to outrank the ".bp-root button" reset, which otherwise
+   strips the background and leaves light text on the cream page. */
+.bp-root .bp-tray-toggle {
   display: inline-flex; align-items: center; gap: 8px;
   padding: 7px 13px; border-radius: 999px;
   background: var(--bp-ink-2); border: 1px solid var(--bp-ink-line);
   color: var(--bp-ink-text); font-family: var(--bp-sans); font-size: 12px;
   cursor: pointer; box-shadow: 0 10px 26px -10px rgba(0, 0, 0, .55);
 }
-.bp-tray-toggle:hover { border-color: var(--bp-ink-text-faint); }
+.bp-root .bp-tray-toggle:hover { border-color: var(--bp-ink-text-faint); }
 .bp-tray-toggle .bp-jspin, .bp-tray-toggle .bp-jdot { width: 9px; height: 9px; }
 .bp-tray-toggle-label { font-variant-numeric: tabular-nums; }
 .bp-tray-caret { color: var(--bp-ink-text-faint); font-size: 10px; margin-left: 1px; }
@@ -1668,7 +1670,7 @@
 @keyframes bp-rise { from { opacity: 0; transform: translateY(6px); } }
 @media (prefers-reduced-motion: reduce) { .bp-job { animation: none; } }
 .bp-job .bp-jrow { display: flex; align-items: center; gap: 9px; }
-.bp-job .bp-jspin {
+.bp-job .bp-jspin, .bp-tray-toggle .bp-jspin {
   width: 10px; height: 10px; border-radius: 50%; flex: none;
   border: 2px solid var(--bp-ink-line); border-top-color: var(--bp-blue-ink);
   animation: bp-spin 1s linear infinite;
