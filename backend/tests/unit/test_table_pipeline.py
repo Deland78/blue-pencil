@@ -1655,3 +1655,27 @@ def test_canceled_reply_leaves_a_retry_behind(table_db, monkeypatch,
     assert last["speaker"] == "system"
     assert last["payload"] == {"error": True, "reply_to": author["seq"]}
     assert "canceled" in last["text"]
+
+
+@pytest.mark.parametrize("delivered, cards", [(True, 1), (False, 0)])
+def test_canceled_read_shows_the_letter_only_if_it_was_delivered(
+        table_db, monkeypatch, delivered, cards):
+    import app.services.review_pipeline as review_pipeline
+    import app.services.review_service as review_service
+
+    review = review_service.create_review(
+        PID, version_number=0, depth="letter+comments", job_id="job1")
+
+    def cancel_during_read(ctx, project_id, review_id, depth, basis="manuscript"):
+        if delivered:  # canceled during the line comments: the letter stands
+            review_service.set_status(review_id, "done", depth="letter")
+        raise JobCanceled()
+
+    monkeypatch.setattr(review_pipeline, "run_review", cancel_during_read)
+
+    with pytest.raises(JobCanceled):  # the job still ends canceled
+        table_pipeline.run_table_letter(FakeCtx(), PID, review["_id"],
+                                        "letter+comments")
+
+    letters = [t for t in table_service.list_turns(PID) if t["kind"] == "letter"]
+    assert len(letters) == cards

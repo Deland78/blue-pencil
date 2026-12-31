@@ -416,6 +416,13 @@ def run_table_letter(ctx, project_id: str, review_id: str, depth: str,
         # readings (it defaults basis="manuscript"). The old manuscript/concept
         # fork was a needless branch that let the two paths drift.
         review_pipeline.run_review(ctx, project_id, review_id, depth, basis)
+    except JobCanceled:
+        # Canceled during the line comments, the letter is already written and
+        # the review is "done": put its card on the table, then stop.
+        review = review_service.get_review(review_id) or {}
+        if review.get("status") == "done":
+            _post_letter_card(ctx, project_id, review_id)
+        raise
     except Exception as exc:
         msg = to_user_message(exc)
         table_service.append_ai_turn(
@@ -424,6 +431,12 @@ def run_table_letter(ctx, project_id: str, review_id: str, depth: str,
             payload={"error": True})
         raise
 
+    seq = _post_letter_card(ctx, project_id, review_id)
+    return {"review_id": review_id, "letter_seq": seq}
+
+
+def _post_letter_card(ctx, project_id: str, review_id: str) -> int:
+    """Append the ``letter`` turn for a delivered review; returns its seq."""
     # Receipt data written AT CREATION (review G): the delivery card renders its
     # hook + note counts from the payload alone — no full review fetch per slip
     # (the full fetch happens only on Expand). Best-effort: a read hiccup leaves
@@ -472,7 +485,7 @@ def run_table_letter(ctx, project_id: str, review_id: str, depth: str,
         ledger_entry_id=letter_eid, job_id=ctx.job_id, payload=payload)
     ctx.emit("turn", {"speaker": "editor", "seq": seq, "state": "end",
                       "kind": "letter"})
-    return {"review_id": review_id, "letter_seq": seq}
+    return seq
 
 
 def _post_slip(ctx, project_id: str, kind: str, key: str, item: dict) -> bool:
