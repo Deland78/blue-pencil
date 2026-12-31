@@ -80,9 +80,15 @@ _BARE_ID_DOC_PRIORITY = ("canon", "manuscript", "concept", "outline", "letter")
 
 _WHITESPACE_RE = re.compile(r"[ \t]{2,}")
 
-# "…set people free [cite:canon:x]." strips to "free ." — close the gap. A run of
-# dots is left alone: a writer's " ..." is deliberate.
-_SPACE_BEFORE_PUNCT_RE = re.compile(r"[ \t]+([,;:!?]|\.(?!\.))")
+# "…set people free [cite:canon:x]." would strip to "free ." — so take the spaces
+# out around a marker that sits right before punctuation, while the marker still
+# shows where it is. Never tidy punctuation anywhere else: ".38", ".env" and
+# ". . ." are the writer's own. Hence the lookahead: a mark followed by a letter,
+# digit or dot starts something rather than ending a sentence.
+_MARKER_TOKEN = r"(?:\[cite:[^\[\]]*\]|\[[0-9a-f]{24}\])"
+_MARKER_TOKEN_RE = re.compile(_MARKER_TOKEN)
+_MARKERS_BEFORE_PUNCT_RE = re.compile(
+    rf"[ \t]+{_MARKER_TOKEN}(?:[ \t]*{_MARKER_TOKEN})*[ \t]*(?=[,;:!?.](?![\w.]))")
 
 # Bound on the nested-debris strip fixpoint — each iteration removes at least the
 # innermost bracketed marker, so convergence is fast; the cap only guards against
@@ -143,7 +149,9 @@ def validate_citations(
                 break
         return ""
 
-    display = _MARKER_RE.sub(_replace, text)
+    display = _MARKERS_BEFORE_PUNCT_RE.sub(
+        lambda m: "".join(_MARKER_TOKEN_RE.findall(m.group(0))), text)
+    display = _MARKER_RE.sub(_replace, display)
     display = _BARE_ID_RE.sub(_replace_bare, display)
     # Strip any leftover malformed/nested marker debris that the well-formed
     # pattern didn't match (e.g. "[cite:manuscript:]", "[cite::id]",
@@ -164,9 +172,6 @@ def validate_citations(
 
     # Light whitespace tidy-up: collapse runs of 2+ spaces/tabs left by a
     # mid-sentence strip. Leave newlines and single spaces untouched.
-    # Only when something was stripped, so untouched prose stays byte-identical.
-    if display != text:
-        display = _SPACE_BEFORE_PUNCT_RE.sub(r"\1", display)
     display = _WHITESPACE_RE.sub(" ", display).strip()
 
     return display, citations

@@ -235,3 +235,18 @@ def test_strip_closes_the_gap_before_punctuation():
 def test_prose_without_markers_keeps_its_own_spacing():
     text = "Vraiment ? Oui !"
     assert validate_citations(text, "proj-1", {})[0] == text
+
+
+def test_gap_closing_leaves_the_rest_of_the_reply_alone():
+    text = ("She keeps a .38 by the .env file. Wait . . . no [cite:canon:f1]. "
+            "Chambered in [cite:canon:f1] .38 short.")
+    display, _ = validate_citations(text, "proj-1", {"canon": {"f1"}})
+    assert display == ("She keeps a .38 by the .env file. Wait . . . no. "
+                       "Chambered in .38 short.")
+
+
+def test_gap_closes_around_a_run_of_markers():
+    text = "It set people free [cite:canon:f1] [cite:canon:f2] ."
+    display, citations = validate_citations(text, "proj-1", {"canon": {"f1", "f2"}})
+    assert display == "It set people free."
+    assert [c["ref_id"] for c in citations] == ["f1", "f2"]
