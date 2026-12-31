@@ -29,6 +29,11 @@ def bind(flag: threading.Event) -> None:
     _current.set(flag)
 
 
+def in_job() -> bool:
+    """Whether this thread is running a job that can be canceled."""
+    return _current.get() is not None
+
+
 def raise_if_canceled() -> None:
     flag = _current.get()
     if flag is not None and flag.is_set():

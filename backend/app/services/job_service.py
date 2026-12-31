@@ -324,8 +324,9 @@ def has_running_table_job(project_id: str) -> Optional[str]:
 def cancel_job(job_id: str) -> Optional[Dict[str, Any]]:
     """Ask a job to stop. Returns its row afterwards, or ``None`` if unknown.
 
-    Cooperative: a live worker stops at its next check (every streamed chunk, and
-    before each AI call), so the row stays ``running`` with ``cancel_requested``
+    Cooperative: a live worker stops at its next check (every streamed chunk,
+    before each AI call, and while a CLI call runs), so the row stays
+    ``running`` with ``cancel_requested``
     until it does. A job that finishes first stays ``done``. A row with no live
     worker has nothing to wait for and is canceled here.
     """
