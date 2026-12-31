@@ -20,6 +20,7 @@ import pytest
 from app.core.database import db
 from app.models.canon import SourceKind
 from app.services import table_pipeline, table_service
+from app.services.cancellation import JobCanceled
 
 # Shared desk fakes live in conftest (Group M) — imported relatively so pytest's
 # package-loaded conftest module is reused (no duplicate class objects).
@@ -1568,3 +1569,55 @@ def test_manuscript_tab_turn_gets_light_concept_excerpt(table_db, monkeypatch):
     prefix = provider.calls[0]["cache_prefix"]
     assert "c0" in prefix and "…" in prefix                           # truncated excerpt
     assert f"c{settings.CONCEPT_LIGHT_WORD_BUDGET + 50}" not in prefix
+
+
+def test_canceled_extract_can_be_run_again(table_db, monkeypatch):
+    import app.services.canon_extraction as canon_extraction
+
+    calls = []
+
+    def cancel_first_time(project_id, source_text, source_ref, source_kind,
+                          job_id=None):
+        calls.append(source_ref)
+        if len(calls) == 1:
+            raise JobCanceled()
+        return [{"id": "f1", "text": "a fact."}]
+
+    monkeypatch.setattr(canon_extraction, "extract_facts", cancel_first_time)
+
+    with pytest.raises(JobCanceled):
+        table_pipeline.run_canon_extract(FakeCtx(), PID, "same text",
+                                         SourceKind.CONCEPT, "c1")
+    out = table_pipeline.run_canon_extract(FakeCtx(), PID, "same text",
+                                           SourceKind.CONCEPT, "c1")
+
+    assert out == {"facts": 1, "extracted": 1, "deduped": 0}
+
+
+def test_canceled_post_accept_keeps_the_unfinished_sections_queued(
+        table_db, monkeypatch):
+    import app.services.canon_extraction as canon_extraction
+
+    _seed_manuscript_wc(100)
+    _no_anchors(monkeypatch)
+    calls = []
+
+    def cancel_on_second(project_id, source_text, source_ref, source_kind,
+                         job_id=None):
+        calls.append(source_ref)
+        if len(calls) == 2:
+            raise JobCanceled()
+        return []
+
+    monkeypatch.setattr(canon_extraction, "extract_facts", cancel_on_second)
+    for i in range(3):
+        table_service.queue_post_accept_item(PID, f"text {i}", f"ref-{i}")
+
+    with pytest.raises(JobCanceled):
+        table_pipeline.run_post_accept(FakeCtx(), PID)
+    out = table_pipeline.run_post_accept(FakeCtx(), PID)
+
+    # ref-0 finished before the cancel and is not billed again; the interrupted
+    # section and the one never reached are both picked up.
+    assert calls == ["ref-0", "ref-1", "ref-1", "ref-2"]
+    assert out["extracted"] == 2 and out["deduped"] == 1

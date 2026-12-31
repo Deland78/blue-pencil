@@ -55,6 +55,7 @@ from app.services import (
     table_service,
     voice_anchor_service,
 )
+from app.services.cancellation import JobCanceled
 from app.services.job_progress import emit_progress
 from app.services.provider_factory import get_provider
 from app.services.stream_emitter import BatchedDeltaEmitter
@@ -503,6 +504,11 @@ def _step_canon_extraction(ctx, project_id: str, items: List[dict]) -> dict:
             for f in facts:
                 if _post_slip(ctx, project_id, "fact", "fact_id", f):
                     posted += 1
+        except JobCanceled:
+            # A cancel is a BaseException: release here too, or this text stays
+            # claimed and every rerun skips it as already done.
+            table_service.unmark_post_accept_item(project_id, ref, content_hash)
+            raise
         except Exception:
             # Release the claim so a retry re-extracts (never a permanently lost
             # extraction); per-item, non-fatal.
@@ -571,6 +577,13 @@ def run_post_accept(ctx, project_id: str) -> dict:
             try:
                 for key, count in step(ctx, project_id, items).items():
                     results[key] = results.get(key, 0) + count
+            except JobCanceled:
+                # The batch is already off the queue. Put it back for the next
+                # accept; finished items stay claimed, so they aren't re-billed.
+                for item in items:
+                    table_service.queue_post_accept_item(
+                        project_id, item.get("text") or "", item.get("ref") or "")
+                raise
             except Exception:
                 logger.warning("post_accept: batch step %r failed (non-fatal)",
                                name, exc_info=True)
