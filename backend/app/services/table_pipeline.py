@@ -175,7 +175,32 @@ def concept_preamble_for(quotes: list) -> str:
     return (concept_mode_preamble() + "\n\n") if _concept_mode(quotes) else ""
 
 
+CANCELED_REPLY_TEXT = "You canceled it before it finished."
+
+
 def run_table_turn(ctx, project_id: str, author_seq: int, addressed: str) -> dict:
+    """Job target: run one desk turn, leaving a Retry behind if it is canceled.
+
+    A cancel skips every ``except Exception`` handler, including the ones that
+    post the failed-reply slip, so without this the thread just stops: a taken
+    riff pitch, say, would be spent with no draft and no way to ask again. Every
+    kind of turn (chat, proposal, riff) passes through here.
+    """
+    try:
+        return _run_table_turn(ctx, project_id, author_seq, addressed)
+    except JobCanceled:
+        table_service.append_ai_turn(
+            project_id,
+            seq=table_service.reserve_seq(project_id),
+            speaker="system",
+            text=CANCELED_REPLY_TEXT,
+            job_id=ctx.job_id,
+            payload={"error": True, "reply_to": author_seq},
+        )
+        raise
+
+
+def _run_table_turn(ctx, project_id: str, author_seq: int, addressed: str) -> dict:
     """Job target: run one desk turn (editor, writer, or both) for an author message.
 
     ``addressed`` is one of ``editor`` / ``writer`` / ``both``. Returns a summary

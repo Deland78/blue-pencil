@@ -1621,3 +1621,37 @@ def test_canceled_post_accept_keeps_the_unfinished_sections_queued(
     # section and the one never reached are both picked up.
     assert calls == ["ref-0", "ref-1", "ref-1", "ref-2"]
     assert out["extracted"] == 2 and out["deduped"] == 1
+
+
+@pytest.mark.parametrize("request_payload", [
+    None,                  # a chat reply
+    {"mode": "append"},    # a draft, e.g. after taking a riff pitch
+    {"mode": "riff"},
+])
+def test_canceled_reply_leaves_a_retry_behind(table_db, monkeypatch,
+                                              request_payload):
+    import app.services.table_proposals as table_proposals
+    import app.services.table_riff as table_riff
+
+    _patch_prompts(monkeypatch)
+    _patch_known_ids(monkeypatch, {"canon": set()})
+
+    def canceled(*_a, **_k):
+        raise JobCanceled()
+
+    provider = FakeProvider([FakeResp(content="never delivered")],
+                            on_call=canceled)
+    _install(monkeypatch, provider)
+    monkeypatch.setattr(table_proposals, "run_proposal_turn", canceled)
+    monkeypatch.setattr(table_riff, "run_riff", canceled)
+    author = table_service.append_author_turn(
+        PID, "go", addressed="writer", request=request_payload)
+
+    with pytest.raises(JobCanceled):
+        table_pipeline.run_table_turn(FakeCtx(), PID, author["seq"], "writer")
+
+    last = table_service.list_turns(PID)[-1]
+    # The desk renders a system turn with payload.error as a slip with Retry.
+    assert last["speaker"] == "system"
+    assert last["payload"] == {"error": True, "reply_to": author["seq"]}
+    assert "canceled" in last["text"]
