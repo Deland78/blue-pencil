@@ -65,3 +65,6 @@ writing/
 Towards end-to-end automation of AI.pdf
 RESEARCHED best resources for learning prose craft through annotated examples.md
 .playwright-mcp/
+
+# Evaluation runs (transcripts, spend tally)
+backend/evals/runs/

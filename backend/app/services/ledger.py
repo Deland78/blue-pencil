@@ -47,6 +47,7 @@ def record_ai_call(
             "system_prompt": system_prompt,
             "output": response.content,
             "is_error": bool(response.is_error),
+            "stop_reason": getattr(response, "stop_reason", None),
             "input_tokens": response.input_tokens,
             "output_tokens": response.output_tokens,
             "cache_read_tokens": response.cache_read_tokens,
@@ -95,6 +96,18 @@ def _aggregate_outcome(events: list) -> str:
     if actions <= {"dismissed", "rejected"}:
         return "dismissed"
     return "partially_applied"
+
+
+def job_cost(job_id: str) -> Optional[float]:
+    """Dollars one job has spent so far, or ``None`` when that isn't known (a
+    call on an unpriced model, or a failed read) — never a misleading $0."""
+    try:
+        rows = list(db.db[COLLECTION].find({"job_id": job_id}, {"cost_usd": 1}))
+    except Exception:
+        logger.warning("job_cost read failed (non-fatal)", exc_info=True)
+        return None
+    costs = [r.get("cost_usd") for r in rows]
+    return None if None in costs else sum(costs)
 
 
 def project_table_cost(project_id: str) -> dict:

@@ -12,6 +12,7 @@ Session handling:
 
 from __future__ import annotations
 
+import contextlib
 import json
 import logging
 import re
@@ -20,7 +21,26 @@ import time
 from dataclasses import dataclass
 from typing import Any, Callable, Dict, Optional
 
+import psutil
+
+from app.services import cancellation
+from app.services.cancellation import JobCanceled
+
 logger = logging.getLogger(__name__)
+
+# How often a running CLI call looks for the writer's Cancel.
+_CANCEL_POLL_SECONDS = 0.5
+
+
+def _kill_tree(process: subprocess.Popen) -> None:
+    """Kill the CLI and everything it started, then reap it. Killing only the
+    parent can leave a child doing (and billing) the work."""
+    with contextlib.suppress(psutil.NoSuchProcess):
+        for child in psutil.Process(process.pid).children(recursive=True):
+            with contextlib.suppress(psutil.NoSuchProcess):
+                child.kill()
+    process.kill()
+    process.communicate()
 
 # CP-1252 byte → Unicode char mapping for bytes 0x80–0x9F (the range where
 # CP-1252 diverges from ISO-8859-1).  Used to reverse UTF-8→CP-1252 mojibake.
@@ -119,6 +139,7 @@ class ClaudeCliResponse:
     # these from usage; the CLI path leaves them at 0. Persisted by the ledger.
     cache_read_tokens: int = 0
     cache_write_tokens: int = 0
+    stop_reason: Optional[str] = None      # SDK provider only
     ledger_entry_id: Optional[str] = None  # set after the ledger records this call
 
     def cost_for_totals(self) -> float:
@@ -258,17 +279,18 @@ class ClaudeCliProvider:
 
         for attempt in range(attempts):
             t0 = time.time()
+            cancellation.raise_if_canceled()  # nothing started, nothing to record
             try:
-                result = subprocess.run(
-                    args,
-                    input=stdin_text,
-                    capture_output=True,
-                    text=True,
-                    timeout=self.timeout,
-                    cwd=None,
-                    shell=False,  # shell=False avoids cmd.exe pipe deadlocks with large stdin
-                    encoding="utf-8",  # CLI outputs UTF-8; Windows defaults to CP1252
-                )
+                result = self._run_cli(args, stdin_text)
+            except JobCanceled:
+                # The call was under way, so it may have cost something that the
+                # killed CLI never reported: record it with the cost unknown.
+                self._record_ledger(prompt, system_prompt, ClaudeCliResponse(
+                    content="Canceled by the writer.", is_error=True,
+                    total_cost_usd=None,
+                    duration_ms=int((time.time() - t0) * 1000),
+                ), workflow, project_id, job_id)
+                raise
             except subprocess.TimeoutExpired:
                 elapsed_ms = int((time.time() - t0) * 1000)
                 logger.error(
@@ -341,6 +363,38 @@ class ClaudeCliProvider:
         )
         self._record_ledger(prompt, system_prompt, final, workflow, project_id, job_id)
         return final
+
+    def _run_cli(self, args: list[str], stdin_text: str) -> subprocess.CompletedProcess:
+        """``subprocess.run``, except that inside a job a Cancel kills the CLI."""
+        options: Dict[str, Any] = {
+            "text": True,
+            "cwd": None,
+            "shell": False,  # shell=False avoids cmd.exe pipe deadlocks with large stdin
+            "encoding": "utf-8",  # CLI outputs UTF-8; Windows defaults to CP1252
+        }
+        if not cancellation.in_job():
+            return subprocess.run(args, input=stdin_text, capture_output=True,
+                                  timeout=self.timeout, **options)
+
+        process = subprocess.Popen(
+            args, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE, **options)
+        deadline = time.monotonic() + self.timeout
+        pending: Optional[str] = stdin_text
+        try:
+            while True:
+                try:
+                    out, err = process.communicate(
+                        input=pending, timeout=_CANCEL_POLL_SECONDS)
+                    return subprocess.CompletedProcess(args, process.returncode, out, err)
+                except subprocess.TimeoutExpired:
+                    pending = None  # already handed over; Popen keeps sending it
+                    cancellation.raise_if_canceled()
+                    if time.monotonic() >= deadline:
+                        raise subprocess.TimeoutExpired(args, self.timeout)
+        finally:
+            if process.poll() is None:
+                _kill_tree(process)
 
     def _record_ledger(
         self,

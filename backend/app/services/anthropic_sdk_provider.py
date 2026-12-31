@@ -20,30 +20,27 @@ Key differences from the CLI provider, by design (docs/fdd.md §5):
 from __future__ import annotations
 
 import logging
+import threading
 import time
 from collections import OrderedDict
-from typing import Callable, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional
 
 from app.core.config import settings
 from app.prompts.response_schemas import schema_for
-from app.services import model_routing_service
+from app.services import cancellation, model_pricing, model_routing_service
+from app.services.cancellation import JobCanceled
 from app.services.claude_cli_provider import ClaudeCliProvider, ClaudeCliResponse
 
 logger = logging.getLogger(__name__)
 
-# $ per million tokens: (input, output). Cache read = 0.1x input rate,
-# cache write (5-min TTL) = 1.25x input rate.
-PRICING_PER_MTOK: Dict[str, tuple] = {
-    "claude-opus-4-8": (5.0, 25.0),
-    "claude-opus-4-7": (5.0, 25.0),
-    "claude-opus-4-6": (5.0, 25.0),
-    "claude-sonnet-5": (3.0, 15.0),
-    "claude-sonnet-4-6": (3.0, 15.0),
-    "claude-haiku-4-5": (1.0, 5.0),
-    # TODO(pricing): confirm published claude-fable-5 rates. A REAL priced row
-    # (mirrors Opus) so fable spend is never recorded as silent $0/None (Binding 8).
-    "claude-fable-5": (5.0, 25.0),
-}
+# Stop reasons that mean "there is no usable reply" even though the API said 200.
+# ``max_tokens`` is not here: truncated prose is still worth showing, and the
+# JSON workflows reject truncated output in their own validators.
+_UNUSABLE_STOPS = ("refusal", "schema_enforcement_failed")
+
+# Models that think by default count that thinking against ``max_tokens``. The
+# tiny per-workflow ceilings were sized for Haiku 4.5, which doesn't think.
+_MIN_THINKING_MAX_TOKENS = 8192
 
 _MAX_SESSIONS = 100  # FIFO cap on the in-process conversation store
 
@@ -58,6 +55,11 @@ class AnthropicSdkProvider:
     # Class-level so every provider instance in a pipeline shares sessions,
     # matching the CLI's process-global session semantics.
     _sessions: "OrderedDict[str, List[dict]]" = OrderedDict()
+
+    # One SDK client per timeout: each owns an HTTP connection pool, so building
+    # a client per call paid for a new TLS handshake every time.
+    _clients: Dict[tuple, Any] = {}
+    _clients_lock = threading.Lock()
 
     def __init__(
         self,
@@ -92,11 +94,15 @@ class AnthropicSdkProvider:
 
     def _get_client(self):
         if self._client is None:
-            import anthropic
-            kwargs = {"timeout": float(self.timeout), "max_retries": 2}
-            if settings.ANTHROPIC_API_KEY:
-                kwargs["api_key"] = settings.ANTHROPIC_API_KEY
-            self._client = anthropic.Anthropic(**kwargs)
+            key = (settings.ANTHROPIC_API_KEY, float(self.timeout))
+            with self._clients_lock:
+                if key not in self._clients:
+                    import anthropic
+                    kwargs = {"timeout": float(self.timeout), "max_retries": 2}
+                    if settings.ANTHROPIC_API_KEY:
+                        kwargs["api_key"] = settings.ANTHROPIC_API_KEY
+                    self._clients[key] = anthropic.Anthropic(**kwargs)
+                self._client = self._clients[key]
         return self._client
 
     def _resolve_model(self) -> str:
@@ -136,7 +142,7 @@ class AnthropicSdkProvider:
 
         kwargs: dict = {
             "model": model_id,
-            "max_tokens": model_routing_service.max_tokens_for(workflow),
+            "max_tokens": self._max_tokens(workflow, model_id),
             "messages": messages,
         }
         # Haiku 4.5 rejects `effort` and adaptive thinking; only send them to
@@ -189,23 +195,35 @@ class AnthropicSdkProvider:
             last_stream = None
             last_streamed_chars = 0
             try:
+                cancellation.raise_if_canceled()
                 client = self._get_client()
                 with client.messages.stream(**kwargs) as stream:
                     last_stream = stream
-                    if on_delta is not None:
-                        for chunk in stream.text_stream:
-                            last_streamed_chars += len(chunk)
-                            on_delta(chunk)
+                    for event in stream:
+                        # Every event, not just text: a canceled job must also
+                        # stop while the model is still thinking.
+                        cancellation.raise_if_canceled()
+                        if event.type == "text":
+                            last_streamed_chars += len(event.text)
+                            if on_delta is not None:
+                                on_delta(event.text)
                     message = stream.get_final_message()
                 elapsed_ms = int((time.time() - t0) * 1000)
                 response = self._to_response(message, session_id, elapsed_ms)
-                if session_id:
+                if session_id and not response.is_error:
                     history.append({"role": "user", "content": prompt})
                     history.append({"role": "assistant", "content": response.content})
                 self._record_ledger(workflow, model_id, prompt, ledger_system_prompt,
                                     response, project_id=project_id, job_id=job_id,
                                     effort=self.effort)
                 return response
+            except JobCanceled:
+                # Whatever streamed before the cancel is billed; record it.
+                self._record_failed_call(
+                    "Canceled by the writer.", last_stream, last_streamed_chars,
+                    int((time.time() - t0) * 1000), workflow, model_id, prompt,
+                    ledger_system_prompt, session_id, project_id, job_id)
+                raise
             except Exception as exc:  # SDK raises typed errors; all map to is_error
                 last_error = exc
                 elapsed_ms = int((time.time() - t0) * 1000)
@@ -224,12 +242,21 @@ class AnthropicSdkProvider:
         # would log billed spend as $0 — untracked money, and with max_retries=0
         # (single-turn generation) this is the only row for the call. Instead,
         # bill the error row with the best usage we can recover.
+        return self._record_failed_call(
+            f"Anthropic SDK error: {last_error}", last_stream, last_streamed_chars,
+            elapsed_ms, workflow, model_id, prompt, ledger_system_prompt,
+            session_id, project_id, job_id)
+
+    def _record_failed_call(self, content, stream, streamed_chars, elapsed_ms,
+                            workflow, model_id, prompt, system_prompt,
+                            session_id, project_id, job_id) -> ClaudeCliResponse:
+        """Ledger a call that ended without a usable reply, billing what it used."""
         # Estimate against the FULL system text (prefix + tail) — the substrate
         # was sent and billed even though it rode ``cache_prefix`` (GW3.2 fix).
         in_tok, out_tok, cache_read, cache_write = self._partial_usage(
-            last_stream, last_streamed_chars, prompt, ledger_system_prompt)
-        error_response = ClaudeCliResponse(
-            content=f"Anthropic SDK error: {last_error}",
+            stream, streamed_chars, prompt, system_prompt)
+        response = ClaudeCliResponse(
+            content=content,
             is_error=True,
             session_id=session_id or "",
             total_cost_usd=self._compute_cost(
@@ -241,10 +268,10 @@ class AnthropicSdkProvider:
             cache_read_tokens=cache_read,
             cache_write_tokens=cache_write,
         )
-        self._record_ledger(workflow, model_id, prompt, ledger_system_prompt,
-                            error_response, project_id=project_id, job_id=job_id,
+        self._record_ledger(workflow, model_id, prompt, system_prompt,
+                            response, project_id=project_id, job_id=job_id,
                             effort=self.effort)
-        return error_response
+        return response
 
     # -- helpers -------------------------------------------------------------
 
@@ -316,7 +343,15 @@ class AnthropicSdkProvider:
 
     @staticmethod
     def _supports_effort(model_id: str) -> bool:
-        return model_id.startswith(("claude-opus", "claude-sonnet", "claude-fable"))
+        return model_id.startswith(
+            ("claude-opus", "claude-sonnet", "claude-fable", "claude-haiku-5"))
+
+    @classmethod
+    def _max_tokens(cls, workflow: Optional[str], model_id: str) -> int:
+        ceiling = model_routing_service.max_tokens_for(workflow)
+        if cls._supports_effort(model_id):
+            return max(ceiling, _MIN_THINKING_MAX_TOKENS)
+        return ceiling
 
     def _output_config(self, workflow: Optional[str], effort: Optional[str],
                        model_id: str) -> dict:
@@ -359,6 +394,14 @@ class AnthropicSdkProvider:
             block.text for block in message.content
             if getattr(block, "type", "") == "text"
         )
+        stop_reason = getattr(message, "stop_reason", None)
+        unusable = stop_reason in _UNUSABLE_STOPS
+        if unusable:
+            logger.warning("Model returned no usable reply: stop_reason=%s", stop_reason)
+            content = f"Model stopped without a usable reply: {stop_reason}"
+        elif stop_reason == "max_tokens":
+            logger.warning("Model reply was cut off at max_tokens")
+
         usage = getattr(message, "usage", None)
         input_tokens = getattr(usage, "input_tokens", 0) or 0
         output_tokens = getattr(usage, "output_tokens", 0) or 0
@@ -367,7 +410,8 @@ class AnthropicSdkProvider:
 
         return ClaudeCliResponse(
             content=content,
-            is_error=False,
+            is_error=unusable,
+            stop_reason=stop_reason,
             session_id=session_id or "",
             total_cost_usd=self._compute_cost(
                 getattr(message, "model", self._resolve_model()),
@@ -384,31 +428,15 @@ class AnthropicSdkProvider:
     @staticmethod
     def _compute_cost(model_id: str, input_tokens: int, output_tokens: int,
                       cache_read: int = 0, cache_write: int = 0) -> Optional[float]:
-        pricing = PRICING_PER_MTOK.get(model_id)
-        if pricing is None:
-            # The API may report dated snapshot IDs (e.g. claude-haiku-4-5-20251001);
-            # fall back to the longest matching prefix in the pricing table.
-            for known, rates in PRICING_PER_MTOK.items():
-                if model_id.startswith(known):
-                    pricing = rates
-                    break
-        if pricing is None:
-            # Honest UNKNOWN, not a silent $0: a real dollar figure of 0 would
-            # hide untracked spend on an unpriced model behind a plausible
-            # number. None → the ledger stores null and the UI shows "—".
-            # (A known model with genuinely zero usage still returns 0.0 below.)
+        cost = model_pricing.cost_usd(
+            model_id, input_tokens, output_tokens, cache_read, cache_write)
+        if cost is None:
+            # Honest UNKNOWN, not a silent $0: the ledger stores null and the UI
+            # shows "—". (A priced model with zero usage still returns 0.0.)
             logger.warning(
-                "No pricing entry for model %s; cost recorded as UNKNOWN (null), "
-                "not $0 — add it to PRICING_PER_MTOK", model_id,
-            )
-            return None
-        in_rate, out_rate = pricing
-        return (
-            input_tokens * in_rate
-            + output_tokens * out_rate
-            + cache_read * in_rate * 0.1
-            + cache_write * in_rate * 1.25
-        ) / 1e6
+                "No price for model %s; cost recorded as UNKNOWN (null), not $0 "
+                "— add it to model_pricing.RATES", model_id)
+        return cost
 
     # JSON extraction is provider-independent; reuse the CLI implementation.
     extract_json = staticmethod(ClaudeCliProvider.extract_json)

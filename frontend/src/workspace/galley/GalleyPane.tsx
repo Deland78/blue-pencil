@@ -27,6 +27,7 @@ import {
   useCallback,
   useEffect,
   useImperativeHandle,
+  lazy,
   useRef,
   useState,
   type KeyboardEvent,
@@ -36,9 +37,8 @@ import {
 import type { ReviewDetail } from '../api';
 import { DOC_LABELS, type GalleyDoc } from './docLabels';
 import { LetterDoc } from './LetterDoc';
-import { ContinuityDoc } from './ContinuityDoc';
 import { CanonBookDoc } from './CanonBookDoc';
-import { OutlineEditor } from './OutlineEditor';
+import { LazyScreen } from '../LazyScreen';
 import { ConceptDocEditor, type ConceptDocEditorHandle } from '../ConceptDocEditor';
 import { SearchBar } from '../search/SearchBar';
 import { useDomFind } from '../search/useDomFind';
@@ -46,6 +46,10 @@ import type { SearchCount } from '../search/searchPlugin';
 import type { ManuscriptSearchHandle } from '../ManuscriptEditor';
 
 export type { GalleyDoc };
+
+// The outline brings its own editor library; load it when the tab is first opened.
+const OutlineEditor = lazy(() =>
+  import('./OutlineEditor').then((m) => ({ default: m.OutlineEditor })));
 
 /**
  * The uniform find-&-replace controller the SearchBar drives, adapted from each
@@ -73,21 +77,18 @@ const SEARCH_SCOPE: Readonly<Record<GalleyDoc, string>> = {
   outline: 'the Outline',
   concept: 'the Concept',
   letter: "the Editor's Letter",
-  continuity: 'Continuity',
   canon: 'the Canon',
 };
 
 /** Tab order over the galley docs; labels come from the shared DOC_LABELS. The
  *  Outline sits between Manuscript and Concept (UAT #11 — "between manuscript tab
- *  and concept tab"). Canon precedes Continuity (GW3.6 UAT 13 — swap the pair). */
+ *  and concept tab"). */
 const TAB_ORDER: ReadonlyArray<GalleyDoc> = [
   'manuscript',
   'outline',
   'concept',
   'letter',
   'canon',
-  // 'continuity' tab removed (UAT #11) — the doc, citation routing and crosscheck
-  // plumbing stay intact so it's restorable by re-adding this entry.
 ];
 
 /** ARIA wiring: a tab and its panel reference each other by stable ids. */
@@ -650,7 +651,9 @@ export const GalleyPane = forwardRef<GalleyPaneHandle, GalleyPaneProps>(function
               readonlyPanels.current.outline = el;
             }}
           >
-            <OutlineEditor projectId={projectId} />
+            <LazyScreen label="The outline">
+              <OutlineEditor projectId={projectId} />
+            </LazyScreen>
           </div>
         )}
 
@@ -694,24 +697,6 @@ export const GalleyPane = forwardRef<GalleyPaneHandle, GalleyPaneProps>(function
               error={reviewError}
               onRetry={reviewRetry}
             />
-          </div>
-        )}
-        {/* Continuity self-fetches: its reports live on story.expand JOB results
-            (never on reviews — verified against the backend), so it reads
-            listJobs rather than the review above. */}
-        {shows('continuity') && (
-          <div
-            className="bp-galley-doc"
-            role="tabpanel"
-            id={panelDomId('continuity')}
-            aria-labelledby={tabDomId('continuity')}
-            data-testid="bp-galley-doc-continuity"
-            hidden={activeDoc !== 'continuity'}
-            ref={(el) => {
-              readonlyPanels.current.continuity = el;
-            }}
-          >
-            <ContinuityDoc projectId={projectId} />
           </div>
         )}
         {shows('canon') && (

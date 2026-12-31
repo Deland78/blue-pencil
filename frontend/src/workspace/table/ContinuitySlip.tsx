@@ -4,12 +4,11 @@
  *
  * A `continuity` turn is a read-only paper slip: the writer asked "does this one
  * canon fact contradict my story?", the continuity gate ran scoped to that fact,
- * and the answer lands here. Unlike the galley ContinuityDoc (which fetches the
- * newest expand job's report), this renders STRAIGHT from the turn payload —
+ * and the answer lands here. It renders STRAIGHT from the turn payload —
  * exactly the LetterSlip precedent, which renders its card from the turn payload
  * rather than a mount fetch. Nothing to decide, so it carries no action buttons.
  *
- * It MIRRORS ContinuityDoc's body: a per-flag row (the editor's explanation, the
+ * The body is a per-flag row (the editor's explanation, the
  * canon fact, the draft quote) grouped into WORD-labeled sections — **Conflicts**
  * (still-open flags) and **Your call** (ambiguous). Colourblind-safe: the section
  * meaning is the word label; the left-rule hue (red / amber) is only ever a
@@ -39,7 +38,7 @@ const OUTCOME_SUB: Record<ContinuityTurnPayload['outcome'], string> = {
 };
 
 /**
- * One flagged contradiction, mirroring ContinuityDoc's FlagRow: the editor's
+ * One flagged contradiction: the editor's
  * explanation, then the canon fact and the draft quote as quiet mono lines. The
  * canon line is a jump-to-the-book button when `onGotoCite` is wired — never a
  * decision, just a way to open the fact in the Canon Book.

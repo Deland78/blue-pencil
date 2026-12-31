@@ -38,6 +38,10 @@ _RATE_LIMIT_MSG = (
 _OVERLOADED_MSG = (
     "The AI service is temporarily overloaded — please try again in a moment."
 )
+_REFUSED_MSG = (
+    "The AI declined to respond to this passage — try selecting a different "
+    "or smaller part, or rephrasing the request."
+)
 _GENERIC_MSG = (
     "Something went wrong while contacting the AI service — please try again."
 )
@@ -60,6 +64,8 @@ def to_user_message(exc: BaseException) -> str:
     except Exception:  # a pathological __str__ — fall through to generic
         text = ""
 
+    if "usable reply: refusal" in text:
+        return _REFUSED_MSG
     if "timeout" in text or "timed out" in text or "deadline" in text:
         return _TIMEOUT_MSG
     if "rate limit" in text or "rate_limit" in text or "429" in text:

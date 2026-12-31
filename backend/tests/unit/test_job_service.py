@@ -353,3 +353,151 @@ class TestListJobsFilters:
         # type-only filter ignores status
         all_concept = list_jobs(project_id="p1", job_type="concept")
         assert {j["_id"] for j in all_concept} == {"j0", "j2", "j3", "j4"}
+
+
+class TestCancel:
+    def test_running_job_stops_at_its_next_check(self, jobs_db):
+        from app.services import cancellation
+        from app.services.job_service import cancel_job, get_events, get_job, submit_job
+
+        started = threading.Event()
+        after = []
+
+        def target(ctx):
+            started.set()
+            while True:
+                try:
+                    cancellation.raise_if_canceled()
+                except Exception:  # best-effort steps must not swallow a cancel
+                    after.append("swallowed")
+                time.sleep(0.01)
+
+        job_id = submit_job("table.turn", target, project_id="p", exclusive=True)
+        started.wait(2)
+        assert cancel_job(job_id)["cancel_requested"] is True
+        assert wait_for(lambda: get_job(job_id)["status"] == "canceled")
+        job = get_job(job_id)
+        assert job["active"] is False and job["finished_at"] and job["error"] is None
+        assert get_events(job_id)[-1]["data"] == {"status": "canceled"}
+        assert after == []
+
+    def test_slot_frees_only_when_the_worker_has_stopped(self, jobs_db):
+        from app.services.job_service import (
+            JobInFlightError, cancel_job, get_job, submit_job)
+
+        release = threading.Event()
+        job_id = submit_job("table.turn", lambda ctx: release.wait(5) and None,
+                            project_id="p", exclusive=True)
+        cancel_job(job_id)
+        with pytest.raises(JobInFlightError):
+            submit_job("table.turn", lambda ctx: None, project_id="p", exclusive=True)
+        release.set()
+        assert wait_for(lambda: get_job(job_id)["status"] in ("done", "canceled"))
+
+    def test_job_that_finished_first_stays_done(self, jobs_db):
+        from app.services.job_service import cancel_job, get_job, submit_job
+
+        job_id = submit_job("review", lambda ctx: {"ok": 1})
+        assert wait_for(lambda: get_job(job_id)["status"] == "done")
+        job = cancel_job(job_id)
+        assert job["status"] == "done" and "cancel_requested" not in job
+
+    def test_row_without_a_worker_is_canceled_directly(self, jobs_db):
+        from app.services.job_service import cancel_job
+
+        jobs_db.jobs.insert_one({"_id": "ghost", "status": "running", "active": True})
+        job = cancel_job("ghost")
+        assert job["status"] == "canceled" and job["active"] is False
+
+    def test_unknown_job(self, jobs_db):
+        from app.services.job_service import cancel_job
+
+        assert cancel_job("nope") is None
+
+
+class TestEventLog:
+    def test_concurrent_writers_never_share_a_seq(self, jobs_db):
+        from app.services.job_service import JobContext, get_events
+
+        jobs_db.jobs.insert_one({"_id": "j", "status": "running"})
+        ctx = JobContext("j")
+        threads = [threading.Thread(target=lambda: [ctx.emit("delta", {}) for _ in range(20)])
+                   for _ in range(4)]
+        [t.start() for t in threads]
+        [t.join() for t in threads]
+        assert [e["seq"] for e in get_events("j")] == list(range(80))
+
+    def test_log_written_before_the_counter_existed_is_continued(self, jobs_db):
+        from app.services.job_service import JobContext, get_events
+
+        jobs_db.jobs.insert_one({"_id": "old", "status": "running"})
+        jobs_db.job_events.insert_many(
+            [{"_id": str(i), "job_id": "old", "seq": i} for i in range(3)])
+        ctx = JobContext("old")
+        ctx.emit("delta", {})
+        ctx.emit("delta", {})
+        assert [e["seq"] for e in get_events("old")] == [0, 1, 2, 3, 4]
+
+    def test_wait_returns_at_once_for_an_event_written_after_the_read(self, jobs_db):
+        from app.services.job_service import JobContext, event_count, wait_for_event
+
+        jobs_db.jobs.insert_one({"_id": "j", "status": "running"})
+        seen = event_count()
+        JobContext("j").emit("delta", {})
+        t0 = time.time()
+        wait_for_event(seen, timeout=5)
+        assert time.time() - t0 < 1
+
+
+class TestProgress:
+    def test_label_carries_step_and_known_spend(self, jobs_db):
+        from app.services.job_progress import emit_progress
+        from app.services.job_service import JobContext, get_events
+
+        jobs_db.jobs.insert_one({"_id": "j", "status": "running"})
+        ctx = JobContext("j")
+        emit_progress(ctx, 1, 2, "writing the letter")
+        jobs_db.ledger_entries.insert_one({"job_id": "j", "cost_usd": 0.41})
+        emit_progress(ctx, 2, 2, "marking the page")
+        jobs_db.ledger_entries.insert_one({"job_id": "j", "cost_usd": None})
+        emit_progress(ctx, 2, 2, "marking the page")
+        assert [e["data"]["label"] for e in get_events("j")] == [
+            "writing the letter · step 1 of 2",
+            "marking the page · step 2 of 2 · $0.41 so far",
+            "marking the page · step 2 of 2",  # an unpriced call: no false total
+        ]
+
+
+class TestCancelRoute:
+    @pytest.fixture()
+    def client(self, jobs_db):
+        from fastapi.testclient import TestClient
+        from app.main import app
+        return TestClient(app)
+
+    def test_cancel_returns_the_job_and_stream_ends(self, client, jobs_db):
+        from app.services import cancellation
+        from app.services.job_service import submit_job
+
+        def target(ctx):
+            while True:
+                cancellation.raise_if_canceled()
+                time.sleep(0.01)
+
+        job_id = submit_job("table.turn", target, project_id="p")
+        resp = client.post(f"/jobs/{job_id}/cancel")
+        assert resp.status_code == 200 and resp.json()["id"] == job_id
+        assert '"canceled"' in client.get(f"/jobs/{job_id}/events").text
+
+    def test_cancel_unknown_job_404(self, client, jobs_db):
+        assert client.post("/jobs/nope/cancel").status_code == 404
+
+    def test_quiet_stream_sends_keepalives(self, client, jobs_db, monkeypatch):
+        from app.core.config import settings
+        from app.routers import jobs as jobs_router
+        from app.services.job_service import submit_job
+
+        monkeypatch.setattr(jobs_router, "_KEEPALIVE_SECS", 0.02)
+        monkeypatch.setattr(settings, "JOB_EVENT_POLL_SECS", 0.02)
+        job_id = submit_job("review", lambda ctx: time.sleep(0.3))
+        assert ": keepalive" in client.get(f"/jobs/{job_id}/events").text

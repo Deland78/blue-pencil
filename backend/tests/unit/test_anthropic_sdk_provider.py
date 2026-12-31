@@ -40,6 +40,14 @@ class FakeMessage:
         self.stop_reason = stop_reason
 
 
+class TextEvent:
+    """The SDK stream's accumulated-text event (``event.type == "text"``)."""
+    type = "text"
+
+    def __init__(self, text):
+        self.text = text
+
+
 class FakeStreamCM:
     """Mimics the context manager returned by client.messages.stream()."""
 
@@ -53,9 +61,8 @@ class FakeStreamCM:
     def __exit__(self, *args):
         return False
 
-    @property
-    def text_stream(self):
-        return iter(self._deltas)
+    def __iter__(self):
+        return iter([TextEvent(d) for d in self._deltas])
 
     def get_final_message(self):
         return self._message
@@ -99,14 +106,11 @@ class ErrorAfterDeltasCM:
     def __exit__(self, *args):
         return False
 
-    @property
-    def text_stream(self):
-        def gen():
-            for d in self._deltas:
-                yield d
-            if self._raise_in == "stream":
-                raise self._exc
-        return gen()
+    def __iter__(self):
+        for d in self._deltas:
+            yield TextEvent(d)
+        if self._raise_in == "stream":
+            raise self._exc
 
     def get_final_message(self):
         raise self._exc
@@ -415,11 +419,9 @@ class TestCost:
     def test_fable_is_a_real_priced_row_not_silent_zero(self):
         # Binding 8: claude-fable-5 has a REAL priced row so its spend is a float,
         # never silent $0/None.
-        from app.services.anthropic_sdk_provider import (
-            PRICING_PER_MTOK, AnthropicSdkProvider)
-        assert "claude-fable-5" in PRICING_PER_MTOK
+        from app.services.anthropic_sdk_provider import AnthropicSdkProvider
         cost = AnthropicSdkProvider._compute_cost("claude-fable-5", 1000, 500)
-        assert isinstance(cost, float) and cost > 0
+        assert cost == pytest.approx((1000 * 10 + 500 * 50) / 1e6)
 
     def test_supports_effort_fable_true_haiku_false(self):
         from app.services.anthropic_sdk_provider import AnthropicSdkProvider
@@ -435,9 +437,15 @@ class TestCost:
 
 class TestMaxTokens:
     def test_mapped_workflow_uses_shrunk_max_tokens(self):
-        provider, client = make_provider()
+        provider, client = make_provider(model="haiku")
         provider.chat("prompt", workflow="table.categorize")
         assert client.messages.calls[0]["max_tokens"] == 256
+
+    def test_thinking_model_never_gets_a_tiny_ceiling(self):
+        """Thinking counts against max_tokens, so 256 would truncate the reply."""
+        provider, client = make_provider(model="claude-haiku-5-5", effort="low")
+        provider.chat("prompt", workflow="table.categorize")
+        assert client.messages.calls[0]["max_tokens"] == 8192
 
     def test_unmapped_workflow_uses_default_max_tokens(self):
         from app.core.config import settings
@@ -764,3 +772,63 @@ def test_cli_provider_accepts_every_sdk_chat_param():
         f"ClaudeCliProvider.chat is missing SDK parity params: {missing} — "
         "add accept-and-ignore (or fold) params so the rollback path can't "
         "TypeError on production call sites.")
+
+class TestUnusableReplies:
+    """An HTTP 200 with no usable reply must not be delivered as an empty turn."""
+
+    @pytest.mark.parametrize("stop", ["refusal", "schema_enforcement_failed"])
+    def test_reported_as_error_and_still_billed(self, monkeypatch, stop):
+        recorded = capture_ledger(monkeypatch)
+        provider, _ = make_provider([FakeStreamCM(FakeMessage(text="", stop_reason=stop))])
+        resp = provider.chat("prompt", workflow="table.editor")
+        assert resp.is_error and resp.stop_reason == stop
+        assert recorded[0].total_cost_usd > 0
+
+    def test_refusal_reads_as_a_refusal_to_the_writer(self):
+        from app.services.user_errors import to_user_message
+        provider, _ = make_provider([FakeStreamCM(FakeMessage(text="", stop_reason="refusal"))])
+        resp = provider.chat("prompt")
+        assert "declined" in to_user_message(RuntimeError(resp.content))
+
+    def test_truncated_prose_is_still_delivered(self):
+        provider, _ = make_provider(
+            [FakeStreamCM(FakeMessage(text="Half a thou", stop_reason="max_tokens"))])
+        resp = provider.chat("prompt")
+        assert not resp.is_error and resp.content == "Half a thou"
+
+
+class TestCancellation:
+    def test_cancel_mid_stream_stops_and_bills_what_streamed(self, monkeypatch):
+        import contextvars
+        import threading
+        from app.services import cancellation
+
+        recorded = capture_ledger(monkeypatch)
+        flag = threading.Event()
+        seen = []
+
+        def on_delta(text):
+            seen.append(text)
+            flag.set()  # the writer presses Cancel after the first words
+
+        provider, client = make_provider(
+            [SnapshotStreamCM(["one ", "two ", "three"], None,
+                              FakeUsage(input_tokens=1000, output_tokens=7))],
+            )
+
+        def run():
+            cancellation.bind(flag)
+            with pytest.raises(cancellation.JobCanceled):
+                provider.chat("prompt", on_delta=on_delta, max_retries=3)
+
+        contextvars.copy_context().run(run)
+        assert seen == ["one "]
+        assert len(client.messages.calls) == 1  # a cancel is never retried
+        assert recorded[0].is_error and recorded[0].output_tokens == 7
+
+
+def test_providers_share_one_sdk_client():
+    from app.services.anthropic_sdk_provider import AnthropicSdkProvider
+    a = AnthropicSdkProvider(model="opus")._get_client()
+    assert AnthropicSdkProvider(model="haiku")._get_client() is a
+    assert AnthropicSdkProvider(model="opus", timeout=5)._get_client() is not a

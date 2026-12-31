@@ -15,9 +15,13 @@ import uuid
 from datetime import datetime, timezone
 from typing import Any, Callable, Dict, List, Optional
 
+from pymongo import ReturnDocument
 from pymongo.errors import DuplicateKeyError
 
 from app.core.database import db
+from app.core.indexes import ACTIVE_JOB_INDEX, ensure_index
+from app.services import cancellation
+from app.services.cancellation import JobCanceled
 from app.services.user_errors import to_user_message
 
 logger = logging.getLogger(__name__)
@@ -50,7 +54,6 @@ class JobContext:
 
     def __init__(self, job_id: str):
         self.job_id = job_id
-        self._seq_lock = threading.Lock()
 
     def emit(self, kind: str, data: Optional[Dict[str, Any]] = None) -> None:
         _append_event(self.job_id, kind, data or {})
@@ -60,29 +63,61 @@ def _now():
     return datetime.now(timezone.utc)
 
 
+# Cancel flags of the jobs whose worker thread is alive in THIS process.
+_live_jobs: Dict[str, threading.Event] = {}
+
+# Notified after every event write so an SSE tail wakes at once instead of
+# sleeping out its poll interval. One condition for all jobs is enough here: a
+# spurious wake costs one indexed read.
+_event_written = threading.Condition()
+_event_count = 0
+
+
+def event_count() -> int:
+    """How many job events this process has written. Read it BEFORE reading the
+    log and pass it to :func:`wait_for_event`, so an event written in between is
+    never slept through."""
+    return _event_count
+
+
+def wait_for_event(seen: int, timeout: float) -> None:
+    """Block until an event newer than ``seen`` is written, or ``timeout``."""
+    with _event_written:
+        _event_written.wait_for(lambda: _event_count != seen, timeout)
+
+
 def _next_seq(job_id: str) -> int:
+    """Allocate the job's next event number with one atomic increment on its row."""
+    row = db.db[JOBS].find_one_and_update(
+        {"_id": job_id}, {"$inc": {"event_seq": 1}},
+        projection={"event_seq": 1}, return_document=ReturnDocument.AFTER)
+    if row is not None and row["event_seq"] > 1:
+        return row["event_seq"] - 1
+    # First event, or a job whose log predates the counter: continue its log.
     last = db.db[EVENTS].find_one({"job_id": job_id}, sort=[("seq", -1)])
-    return (last["seq"] + 1) if last else 0
-
-
-# One lock per process is sufficient: sequence gaps only matter within a job,
-# and each job runs on a single worker thread (emits are sequential per job).
-_seq_guard = threading.Lock()
+    if last is None:
+        return 0
+    seq = last["seq"] + 1
+    db.db[JOBS].update_one({"_id": job_id}, {"$max": {"event_seq": seq + 1}})
+    return seq
 
 
 def _append_event(job_id: str, kind: str, data: Dict[str, Any]) -> None:
+    global _event_count
     try:
-        with _seq_guard:
-            db.db[EVENTS].insert_one({
-                "_id": uuid.uuid4().hex,
-                "job_id": job_id,
-                "seq": _next_seq(job_id),
-                "ts": _now(),
-                "kind": kind,
-                "data": data,
-            })
+        db.db[EVENTS].insert_one({
+            "_id": uuid.uuid4().hex,
+            "job_id": job_id,
+            "seq": _next_seq(job_id),
+            "ts": _now(),
+            "kind": kind,
+            "data": data,
+        })
     except Exception:
         logger.warning("Failed to append job event (non-fatal)", exc_info=True)
+    with _event_written:
+        _event_count += 1
+        _event_written.notify_all()
 
 
 def _set_status(job_id: str, status: str, **fields) -> None:
@@ -93,20 +128,6 @@ def _set_status(job_id: str, status: str, **fields) -> None:
         fields.setdefault("active", False)
     db.db[JOBS].update_one({"_id": job_id}, {"$set": {"status": status, **fields}})
     _append_event(job_id, "status", {"status": status})
-
-
-def _ensure_active_job_index() -> None:
-    """Best-effort idempotent registration of the one-active-job partial unique
-    index (C5). Also created in ``core/database.py`` at connect; done here too
-    because the test harnesses drop the DB between tests. A failure degrades to
-    the check-then-act guard (the exclusive insert simply won't enforce)."""
-    try:
-        db.db[JOBS].create_index(
-            [("project_id", 1), ("type", 1)], unique=True,
-            partialFilterExpression={"active": True},
-            name="one_active_job_per_project_type")
-    except Exception:
-        logger.debug("active-job index ensure failed (non-fatal)", exc_info=True)
 
 
 # The only NON-terminal job statuses ever written: "queued" at insert
@@ -174,12 +195,16 @@ def submit_job(
         "result": None,
         "error": None,
     }
+    # Registered before the row exists, so a visible job is always cancelable.
+    cancel_flag = threading.Event()
+    _live_jobs[job_id] = cancel_flag
     if exclusive:
-        _ensure_active_job_index()
+        ensure_index(db.db, ACTIVE_JOB_INDEX)
         doc["active"] = True
         try:
             db.db[JOBS].insert_one(doc)
         except DuplicateKeyError:
+            _live_jobs.pop(job_id, None)
             running = _active_job_id(project_id, job_type)
             raise JobInFlightError(running or job_id)
     else:
@@ -187,14 +212,19 @@ def submit_job(
 
     def run():
         ctx = JobContext(job_id)
-        _set_status(job_id, "running", started_at=_now())
+        cancellation.bind(cancel_flag)
         try:
+            cancellation.raise_if_canceled()
+            _set_status(job_id, "running", started_at=_now())
             result = target(ctx)
             db.db[JOBS].update_one(
                 {"_id": job_id},
                 {"$set": {"result": result, "finished_at": _now()}},
             )
             _set_status(job_id, "done")
+        except JobCanceled:
+            logger.info("Job %s (%s) canceled by the writer", job_id, job_type)
+            _set_status(job_id, "canceled", finished_at=_now())
         except Exception as exc:
             logger.error("Job %s (%s) failed: %s", job_id, job_type, exc, exc_info=True)
             # The served ``error`` field is surfaced verbatim in the UI (ReviewRail
@@ -205,6 +235,8 @@ def submit_job(
                 {"$set": {"error": to_user_message(exc), "finished_at": _now()}},
             )
             _set_status(job_id, "failed")
+        finally:
+            _live_jobs.pop(job_id, None)
 
     threading.Thread(target=run, name=f"job-{job_type}-{job_id[:8]}", daemon=True).start()
     return job_id
@@ -287,6 +319,30 @@ def has_running_table_job(project_id: str) -> Optional[str]:
     one-turn-in-flight guard on POST /turns and /reply (see
     :func:`has_running_job` for the self-heal semantics)."""
     return has_running_job(project_id, "table.turn")
+
+
+def cancel_job(job_id: str) -> Optional[Dict[str, Any]]:
+    """Ask a job to stop. Returns its row afterwards, or ``None`` if unknown.
+
+    Cooperative: a live worker stops at its next check (every streamed chunk,
+    before each AI call, and while a CLI call runs), so the row stays
+    ``running`` with ``cancel_requested``
+    until it does. A job that finishes first stays ``done``. A row with no live
+    worker has nothing to wait for and is canceled here.
+    """
+    db.db[JOBS].update_one(
+        {"_id": job_id, "status": {"$in": NON_TERMINAL_JOB_STATES}},
+        {"$set": {"cancel_requested": True}})
+    flag = _live_jobs.get(job_id)
+    if flag is not None:
+        flag.set()
+    else:
+        orphan = db.db[JOBS].update_one(
+            {"_id": job_id, "status": {"$in": NON_TERMINAL_JOB_STATES}},
+            {"$set": {"status": "canceled", "active": False, "finished_at": _now()}})
+        if orphan.modified_count:
+            _append_event(job_id, "status", {"status": "canceled"})
+    return get_job(job_id)
 
 
 def get_job(job_id: str) -> Optional[Dict[str, Any]]:

@@ -8,7 +8,7 @@ Model output may embed inline citation markers of the form::
 
 where ``<doc>`` is one of the allowed document kinds:
 
-    manuscript | concept | letter | continuity | canon
+    manuscript | outline | concept | letter | canon
 
 and ``<id>`` is an opaque reference id (block id, fact id, etc.) whose
 validity is determined entirely by the caller-supplied ``known_ids`` map
@@ -50,7 +50,7 @@ import re
 # derives from it, and the table pipeline builds its known-ids keys from it too,
 # so the two lists can never drift. The frontend mirror is docLabels.ts, pinned
 # by a parity test (test_table_citations::test_citable_docs_match_frontend).
-CITABLE_DOCS = ("manuscript", "outline", "concept", "letter", "continuity", "canon")
+CITABLE_DOCS = ("manuscript", "outline", "concept", "letter", "canon")
 
 ALLOWED_DOCS = frozenset(CITABLE_DOCS)
 
@@ -76,9 +76,19 @@ _BARE_ID_RE = re.compile(r"\[([0-9a-f]{24})\]")
 # realistic bare-ObjectId case, so canon is checked first; a 24-hex id practically
 # never collides with the 12-char/uuid block ids of the other docs, but the order
 # makes resolution deterministic if one ever did.
-_BARE_ID_DOC_PRIORITY = ("canon", "manuscript", "concept", "outline", "letter", "continuity")
+_BARE_ID_DOC_PRIORITY = ("canon", "manuscript", "concept", "outline", "letter")
 
 _WHITESPACE_RE = re.compile(r"[ \t]{2,}")
+
+# "…set people free [cite:canon:x]." would strip to "free ." — so take the spaces
+# out around a marker that sits right before punctuation, while the marker still
+# shows where it is. Never tidy punctuation anywhere else: ".38", ".env" and
+# ". . ." are the writer's own. Hence the lookahead: a mark followed by a letter,
+# digit or dot starts something rather than ending a sentence.
+_MARKER_TOKEN = r"(?:\[cite:[^\[\]]*\]|\[[0-9a-f]{24}\])"
+_MARKER_TOKEN_RE = re.compile(_MARKER_TOKEN)
+_MARKERS_BEFORE_PUNCT_RE = re.compile(
+    rf"[ \t]+{_MARKER_TOKEN}(?:[ \t]*{_MARKER_TOKEN})*[ \t]*(?=[,;:!?.](?![\w.]))")
 
 # Bound on the nested-debris strip fixpoint — each iteration removes at least the
 # innermost bracketed marker, so convergence is fast; the cap only guards against
@@ -139,7 +149,9 @@ def validate_citations(
                 break
         return ""
 
-    display = _MARKER_RE.sub(_replace, text)
+    display = _MARKERS_BEFORE_PUNCT_RE.sub(
+        lambda m: "".join(_MARKER_TOKEN_RE.findall(m.group(0))), text)
+    display = _MARKER_RE.sub(_replace, display)
     display = _BARE_ID_RE.sub(_replace_bare, display)
     # Strip any leftover malformed/nested marker debris that the well-formed
     # pattern didn't match (e.g. "[cite:manuscript:]", "[cite::id]",

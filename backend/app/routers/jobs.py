@@ -17,6 +17,10 @@ from app.services import job_service
 
 router = APIRouter()
 
+# A quiet stream still writes this often. Without it a closed tab goes unnoticed
+# (and holds a worker thread) until the model says something.
+_KEEPALIVE_SECS = 15.0
+
 
 def _require_db():
     db.ensure_connected()
@@ -93,6 +97,16 @@ def get_job(job_id: str, _=Depends(_require_db)):
     return job
 
 
+@router.post("/{job_id}/cancel")
+def cancel_job(job_id: str, _=Depends(_require_db)):
+    """Ask a running job to stop. A job already finished is returned unchanged."""
+    job = job_service.cancel_job(job_id)
+    if job is None:
+        raise HTTPException(status_code=404, detail="Job not found")
+    job["id"] = job.pop("_id")
+    return job
+
+
 @router.get("")
 def list_jobs(
     project_id: Optional[str] = None,
@@ -116,14 +130,18 @@ def job_events(job_id: str, last_event_id: int = -1, _=Depends(_require_db)):
     if job_service.get_job(job_id) is None:
         raise HTTPException(status_code=404, detail="Job not found")
 
+    # Wakes on each new event; the poll interval only bounds a missed wake-up.
     poll = settings.JOB_EVENT_POLL_SECS
 
     def generate():
         cursor = last_event_id
+        last_write = time.monotonic()
         while True:
+            seen = job_service.event_count()
             events = job_service.get_events(job_id, after_seq=cursor)
             for event in events:
                 cursor = event["seq"]
+                last_write = time.monotonic()
                 yield _sse(event["seq"], event["kind"], {**event["data"], "kind": event["kind"]})
             job = job_service.get_job(job_id)
             if job is None or job["status"] in job_service.TERMINAL_STATES:
@@ -132,6 +150,9 @@ def job_events(job_id: str, last_event_id: int = -1, _=Depends(_require_db)):
                     cursor = event["seq"]
                     yield _sse(event["seq"], event["kind"], {**event["data"], "kind": event["kind"]})
                 return
-            time.sleep(poll)
+            if time.monotonic() - last_write >= _KEEPALIVE_SECS:
+                last_write = time.monotonic()
+                yield ": keepalive\n\n"  # an SSE comment; EventSource ignores it
+            job_service.wait_for_event(seen, poll)
 
     return StreamingResponse(generate(), media_type="text/event-stream")

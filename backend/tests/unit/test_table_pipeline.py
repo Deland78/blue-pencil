@@ -20,6 +20,7 @@ import pytest
 from app.core.database import db
 from app.models.canon import SourceKind
 from app.services import table_pipeline, table_service
+from app.services.cancellation import JobCanceled
 
 # Shared desk fakes live in conftest (Group M) — imported relatively so pytest's
 # package-loaded conftest module is reused (no duplicate class objects).
@@ -642,7 +643,6 @@ def test_known_ids_populates_concept_and_letter(table_db, monkeypatch):
     assert known["outline"] == {"beat-1", "beat-2"}   # beat ids are the outline pids
     assert "score-voice" in known["letter"]
     assert "lt-revX-sign" in known["letter"]
-    assert known["continuity"] == set()
 
 
 def test_writer_only_single_call(table_db, monkeypatch):
@@ -1569,3 +1569,113 @@ def test_manuscript_tab_turn_gets_light_concept_excerpt(table_db, monkeypatch):
     prefix = provider.calls[0]["cache_prefix"]
     assert "c0" in prefix and "…" in prefix                           # truncated excerpt
     assert f"c{settings.CONCEPT_LIGHT_WORD_BUDGET + 50}" not in prefix
+
+
+def test_canceled_extract_can_be_run_again(table_db, monkeypatch):
+    import app.services.canon_extraction as canon_extraction
+
+    calls = []
+
+    def cancel_first_time(project_id, source_text, source_ref, source_kind,
+                          job_id=None):
+        calls.append(source_ref)
+        if len(calls) == 1:
+            raise JobCanceled()
+        return [{"id": "f1", "text": "a fact."}]
+
+    monkeypatch.setattr(canon_extraction, "extract_facts", cancel_first_time)
+
+    with pytest.raises(JobCanceled):
+        table_pipeline.run_canon_extract(FakeCtx(), PID, "same text",
+                                         SourceKind.CONCEPT, "c1")
+    out = table_pipeline.run_canon_extract(FakeCtx(), PID, "same text",
+                                           SourceKind.CONCEPT, "c1")
+
+    assert out == {"facts": 1, "extracted": 1, "deduped": 0}
+
+
+def test_canceled_post_accept_keeps_the_unfinished_sections_queued(
+        table_db, monkeypatch):
+    import app.services.canon_extraction as canon_extraction
+
+    _seed_manuscript_wc(100)
+    _no_anchors(monkeypatch)
+    calls = []
+
+    def cancel_on_second(project_id, source_text, source_ref, source_kind,
+                         job_id=None):
+        calls.append(source_ref)
+        if len(calls) == 2:
+            raise JobCanceled()
+        return []
+
+    monkeypatch.setattr(canon_extraction, "extract_facts", cancel_on_second)
+    for i in range(3):
+        table_service.queue_post_accept_item(PID, f"text {i}", f"ref-{i}")
+
+    with pytest.raises(JobCanceled):
+        table_pipeline.run_post_accept(FakeCtx(), PID)
+    out = table_pipeline.run_post_accept(FakeCtx(), PID)
+
+    # ref-0 finished before the cancel and is not billed again; the interrupted
+    # section and the one never reached are both picked up.
+    assert calls == ["ref-0", "ref-1", "ref-1", "ref-2"]
+    assert out["extracted"] == 2 and out["deduped"] == 1
+
+
+@pytest.mark.parametrize("request_payload", [
+    None,                  # a chat reply
+    {"mode": "append"},    # a draft, e.g. after taking a riff pitch
+    {"mode": "riff"},
+])
+def test_canceled_reply_leaves_a_retry_behind(table_db, monkeypatch,
+                                              request_payload):
+    import app.services.table_proposals as table_proposals
+    import app.services.table_riff as table_riff
+
+    _patch_prompts(monkeypatch)
+    _patch_known_ids(monkeypatch, {"canon": set()})
+
+    def canceled(*_a, **_k):
+        raise JobCanceled()
+
+    provider = FakeProvider([FakeResp(content="never delivered")],
+                            on_call=canceled)
+    _install(monkeypatch, provider)
+    monkeypatch.setattr(table_proposals, "run_proposal_turn", canceled)
+    monkeypatch.setattr(table_riff, "run_riff", canceled)
+    author = table_service.append_author_turn(
+        PID, "go", addressed="writer", request=request_payload)
+
+    with pytest.raises(JobCanceled):
+        table_pipeline.run_table_turn(FakeCtx(), PID, author["seq"], "writer")
+
+    last = table_service.list_turns(PID)[-1]
+    # The desk renders a system turn with payload.error as a slip with Retry.
+    assert last["speaker"] == "system"
+    assert last["payload"] == {"error": True, "reply_to": author["seq"]}
+    assert "canceled" in last["text"]
+
+
+@pytest.mark.parametrize("delivered, cards", [(True, 1), (False, 0)])
+def test_canceled_read_shows_the_letter_only_if_it_was_delivered(
+        table_db, monkeypatch, delivered, cards):
+    import app.services.review_pipeline as review_pipeline
+    import app.services.review_service as review_service
+
+    review = review_service.create_review(
+        PID, version_number=0, depth="letter+comments", job_id="job1")
+
+    def cancel_during_read(ctx, project_id, review_id, depth, basis="manuscript"):
+        if delivered:  # canceled during the line comments: the letter stands
+            review_service.set_status(review_id, "done", depth="letter")
+        raise JobCanceled()
+
+    monkeypatch.setattr(review_pipeline, "run_review", cancel_during_read)
+
+    with pytest.raises(JobCanceled):  # the job still ends canceled
+        table_pipeline.run_table_letter(FakeCtx(), PID, review["_id"],
+                                        "letter+comments")
+
+    letters = [t for t in table_service.list_turns(PID) if t["kind"] == "letter"]
+    assert len(letters) == cards

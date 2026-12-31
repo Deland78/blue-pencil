@@ -1,4 +1,5 @@
 import logging
+import threading
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
@@ -12,7 +13,7 @@ from app.core.logging_config import request_id_var
 from app.core.logging_config import user_id_var
 from app.core.tracing import add_event, finish_trace, start_trace
 from app.routers import auth, calibration, canon, documents, jobs, lookback, projects, reviews, story, studio, table, voice
-from app.services import job_service, review_service
+from app.services import job_service, provider_factory, review_service
 
 logger = logging.getLogger(__name__)
 
@@ -38,6 +39,7 @@ async def lifespan(app: FastAPI):
             logger.info("Reaped %d orphaned review row(s) at boot", reaped_reviews)
     except Exception:
         logger.warning("Orphaned reaper failed at boot (non-fatal)", exc_info=True)
+    threading.Thread(target=provider_factory.warm_up, daemon=True).start()
     yield
     # Shutdown
     db.close()

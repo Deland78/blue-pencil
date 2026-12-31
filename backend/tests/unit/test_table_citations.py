@@ -224,3 +224,29 @@ def test_non_objectid_brackets_are_left_untouched():
         # the bracketed token is preserved verbatim
         bracket = text[text.index("["):text.index("]") + 1]
         assert bracket in display, f"stripped a non-id bracket from {text!r} -> {display!r}"
+
+
+def test_strip_closes_the_gap_before_punctuation():
+    text = "It set people free [cite:canon:f1]. Did it [cite:canon:f1]? Wait [cite:canon:f1] ..."
+    display, _ = validate_citations(text, "proj-1", {"canon": {"f1"}})
+    assert display == "It set people free. Did it? Wait ..."
+
+
+def test_prose_without_markers_keeps_its_own_spacing():
+    text = "Vraiment ? Oui !"
+    assert validate_citations(text, "proj-1", {})[0] == text
+
+
+def test_gap_closing_leaves_the_rest_of_the_reply_alone():
+    text = ("She keeps a .38 by the .env file. Wait . . . no [cite:canon:f1]. "
+            "Chambered in [cite:canon:f1] .38 short.")
+    display, _ = validate_citations(text, "proj-1", {"canon": {"f1"}})
+    assert display == ("She keeps a .38 by the .env file. Wait . . . no. "
+                       "Chambered in .38 short.")
+
+
+def test_gap_closes_around_a_run_of_markers():
+    text = "It set people free [cite:canon:f1] [cite:canon:f2] ."
+    display, citations = validate_citations(text, "proj-1", {"canon": {"f1", "f2"}})
+    assert display == "It set people free."
+    assert [c["ref_id"] for c in citations] == ["f1", "f2"]

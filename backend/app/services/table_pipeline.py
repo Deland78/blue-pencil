@@ -55,6 +55,8 @@ from app.services import (
     table_service,
     voice_anchor_service,
 )
+from app.services.cancellation import JobCanceled
+from app.services.job_progress import emit_progress
 from app.services.provider_factory import get_provider
 from app.services.stream_emitter import BatchedDeltaEmitter
 from app.services.table_citations import CITABLE_DOCS, validate_citations
@@ -173,7 +175,32 @@ def concept_preamble_for(quotes: list) -> str:
     return (concept_mode_preamble() + "\n\n") if _concept_mode(quotes) else ""
 
 
+CANCELED_REPLY_TEXT = "You canceled it before it finished."
+
+
 def run_table_turn(ctx, project_id: str, author_seq: int, addressed: str) -> dict:
+    """Job target: run one desk turn, leaving a Retry behind if it is canceled.
+
+    A cancel skips every ``except Exception`` handler, including the ones that
+    post the failed-reply slip, so without this the thread just stops: a taken
+    riff pitch, say, would be spent with no draft and no way to ask again. Every
+    kind of turn (chat, proposal, riff) passes through here.
+    """
+    try:
+        return _run_table_turn(ctx, project_id, author_seq, addressed)
+    except JobCanceled:
+        table_service.append_ai_turn(
+            project_id,
+            seq=table_service.reserve_seq(project_id),
+            speaker="system",
+            text=CANCELED_REPLY_TEXT,
+            job_id=ctx.job_id,
+            payload={"error": True, "reply_to": author_seq},
+        )
+        raise
+
+
+def _run_table_turn(ctx, project_id: str, author_seq: int, addressed: str) -> dict:
     """Job target: run one desk turn (editor, writer, or both) for an author message.
 
     ``addressed`` is one of ``editor`` / ``writer`` / ``both``. Returns a summary
@@ -344,12 +371,16 @@ def run_table_turn(ctx, project_id: str, author_seq: int, addressed: str) -> dic
     # concept-mode preamble rides the TAIL, so the cached substrate stays
     # byte-identical between concept-mode and normal turns (one cache entry).
     turns_out: List[int] = []
+    if addressed == "both":
+        emit_progress(ctx, 1, 2, "editor replying")
     if addressed in ("editor", "both"):
         e_prefix, e_tail = editor_system_prompt_split(project, ctx=persona_ctx)
         stored = _run_leg("editor", "table.editor",
                           _preamble + e_tail,
                           author_quotes, cache_prefix=e_prefix)
         turns_out.append(stored["seq"])
+    if addressed == "both":
+        emit_progress(ctx, 2, 2, "writer replying")
     if addressed in ("writer", "both"):
         # The writer leg rebuilds history in step 3, so it sees the editor turn
         # just persisted above AND any author interjection landed in between.
@@ -385,6 +416,13 @@ def run_table_letter(ctx, project_id: str, review_id: str, depth: str,
         # readings (it defaults basis="manuscript"). The old manuscript/concept
         # fork was a needless branch that let the two paths drift.
         review_pipeline.run_review(ctx, project_id, review_id, depth, basis)
+    except JobCanceled:
+        # Canceled during the line comments, the letter is already written and
+        # the review is "done": put its card on the table, then stop.
+        review = review_service.get_review(review_id) or {}
+        if review.get("status") == "done":
+            _post_letter_card(ctx, project_id, review_id)
+        raise
     except Exception as exc:
         msg = to_user_message(exc)
         table_service.append_ai_turn(
@@ -393,6 +431,12 @@ def run_table_letter(ctx, project_id: str, review_id: str, depth: str,
             payload={"error": True})
         raise
 
+    seq = _post_letter_card(ctx, project_id, review_id)
+    return {"review_id": review_id, "letter_seq": seq}
+
+
+def _post_letter_card(ctx, project_id: str, review_id: str) -> int:
+    """Append the ``letter`` turn for a delivered review; returns its seq."""
     # Receipt data written AT CREATION (review G): the delivery card renders its
     # hook + note counts from the payload alone — no full review fetch per slip
     # (the full fetch happens only on Expand). Best-effort: a read hiccup leaves
@@ -441,7 +485,7 @@ def run_table_letter(ctx, project_id: str, review_id: str, depth: str,
         ledger_entry_id=letter_eid, job_id=ctx.job_id, payload=payload)
     ctx.emit("turn", {"speaker": "editor", "seq": seq, "state": "end",
                       "kind": "letter"})
-    return {"review_id": review_id, "letter_seq": seq}
+    return seq
 
 
 def _post_slip(ctx, project_id: str, kind: str, key: str, item: dict) -> bool:
@@ -498,6 +542,11 @@ def _step_canon_extraction(ctx, project_id: str, items: List[dict]) -> dict:
             for f in facts:
                 if _post_slip(ctx, project_id, "fact", "fact_id", f):
                     posted += 1
+        except JobCanceled:
+            # A cancel is a BaseException: release here too, or this text stays
+            # claimed and every rerun skips it as already done.
+            table_service.unmark_post_accept_item(project_id, ref, content_hash)
+            raise
         except Exception:
             # Release the claim so a retry re-extracts (never a permanently lost
             # extraction); per-item, non-fatal.
@@ -566,6 +615,13 @@ def run_post_accept(ctx, project_id: str) -> dict:
             try:
                 for key, count in step(ctx, project_id, items).items():
                     results[key] = results.get(key, 0) + count
+            except JobCanceled:
+                # The batch is already off the queue. Put it back for the next
+                # accept; finished items stay claimed, so they aren't re-billed.
+                for item in items:
+                    table_service.queue_post_accept_item(
+                        project_id, item.get("text") or "", item.get("ref") or "")
+                raise
             except Exception:
                 logger.warning("post_accept: batch step %r failed (non-fatal)",
                                name, exc_info=True)
